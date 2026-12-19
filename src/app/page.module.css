@@ -3,62 +3,87 @@
   display: grid;
   place-items: center;
   align-content: center;
-  gap: 24px;
-  padding: 24px;
-}
-
-.card {
-  width: min(420px, 100%);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 40px 28px;
-  display: grid;
-  justify-items: center;
   gap: 20px;
-  text-align: center;
+  padding: 24px;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #f1e6cd 0%, transparent 60%),
+    radial-gradient(900px 500px at 110% 110%, #e3eee5 0%, transparent 60%),
+    var(--bg);
 }
 
-.logo {
-  font-size: 64px;
+.hero {
+  width: min(880px, 100%);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 40px;
+  padding: 40px;
+  border-radius: 32px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  aspect-ratio: 1;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 2px 0 var(--green-700), var(--shadow);
+  transform: rotate(-4deg);
+}
+
+.board span {
+  display: grid;
+  place-items: center;
+  font-family: "Noto Sans Symbols 2", "Segoe UI Symbol", "Apple Symbols", serif;
+  font-size: clamp(22px, 5vw, 44px);
   line-height: 1;
-  color: var(--green);
+}
+
+.light {
+  background: var(--sq-light);
+  color: var(--green-700);
+}
+
+.dark {
+  background: var(--sq-dark);
+  color: #fff;
+}
+
+.text {
+  display: grid;
+  gap: 16px;
 }
 
 .title {
+  font-size: clamp(32px, 5vw, 44px);
   color: var(--green);
-  font-size: 28px;
 }
 
-.error {
-  color: var(--text);
-  background: #fdf0d3;
-  border: 1px solid var(--accent);
-  border-radius: 10px;
-  padding: 10px 14px;
-}
-
-.primary {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  min-height: 56px;
-  border-radius: 12px;
-  background: var(--green);
-  color: #fff;
+.tagline {
   font-size: 20px;
-  font-weight: 600;
-  text-decoration: none;
+  color: var(--text-2);
 }
 
-.primary:hover {
-  background: #173b2c;
+.enter {
+  margin-top: 8px;
 }
 
 .staff {
-  display: inline-grid;
-  place-items: center;
-  min-height: var(--tap);
-  padding: 0 12px;
-  color: var(--text-2);
+  font-size: 15px;
+}
+
+@media (max-width: 680px) {
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    padding: 28px 22px;
+    text-align: center;
+  }
+
+  .board {
+    width: min(240px, 70%);
+    margin: 8px auto 0;
+  }
 }

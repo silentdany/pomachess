@@ -9,47 +9,51 @@ export function RuleFields({ rule }: { rule: Rule }) {
     <>
       <fieldset className={styles.fieldset}>
         <legend className={styles.legend}>Qui peut-on défier ?</legend>
-        <label className={styles.check}>
-          <input type="radio" name="ouvert" value="groupe" defaultChecked={!rule.openToSchool} />
-          Seulement son groupe
-        </label>
-        <label className={styles.check}>
-          <input type="radio" name="ouvert" value="ecole" defaultChecked={rule.openToSchool} />
-          Toute l&apos;école
-        </label>
-        <p className={styles.small}>« Toute l&apos;école » : les élèves des autres groupes ouverts à l&apos;école.</p>
+        <div className={styles.choices}>
+          <label className="choice">
+            <input type="radio" name="ouvert" value="groupe" defaultChecked={!rule.openToSchool} />
+            <span>Seulement son groupe</span>
+          </label>
+          <label className="choice">
+            <input type="radio" name="ouvert" value="ecole" defaultChecked={rule.openToSchool} />
+            <span>Toute l&apos;école</span>
+          </label>
+        </div>
+        <p className="small">« Toute l&apos;école » : les élèves des autres groupes ouverts à l&apos;école.</p>
       </fieldset>
 
       <fieldset className={styles.fieldset}>
         <legend className={styles.legend}>Cadences autorisées</legend>
-        {ALLOWED_CLOCKS.map((c) => (
-          <label key={c} className={styles.check}>
-            <input type="checkbox" name="cadence" value={c} defaultChecked={rule.clocks.includes(c)} />
-            {c} minutes
-          </label>
-        ))}
+        <div className={styles.choices}>
+          {ALLOWED_CLOCKS.map((c) => (
+            <label key={c} className="choice">
+              <input type="checkbox" name="cadence" value={c} defaultChecked={rule.clocks.includes(c)} />
+              <span>{c} min</span>
+            </label>
+          ))}
+        </div>
       </fieldset>
 
       <fieldset className={styles.fieldset}>
         <legend className={styles.legend}>Horaires de jeu</legend>
-        <label className={styles.check}>
+        <label className="switch">
+          <span>Limiter les horaires</span>
           <input type="checkbox" name="horaires" defaultChecked={limited} />
-          Limiter les horaires
         </label>
         <div className={styles.row}>
-          <label className={styles.field}>
-            De
-            <input className={styles.input} type="time" name="de" defaultValue={rule.playFrom ?? "08:00"} />
+          <label className="field">
+            <span>De</span>
+            <input className="input" type="time" name="de" defaultValue={rule.playFrom ?? "08:00"} />
           </label>
-          <label className={styles.field}>
-            À
-            <input className={styles.input} type="time" name="a" defaultValue={rule.playUntil ?? "20:00"} />
+          <label className="field">
+            <span>À</span>
+            <input className="input" type="time" name="a" defaultValue={rule.playUntil ?? "20:00"} />
           </label>
         </div>
-        <p className={styles.small}>Heure de l&apos;école. Hors de ces heures, les défis sont refusés.</p>
-        <label className={styles.check}>
+        <p className="small">Heure de l&apos;école. Hors de ces heures, les défis sont refusés.</p>
+        <label className="switch">
+          <span>Jeu autorisé le week-end</span>
           <input type="checkbox" name="weekend" defaultChecked={rule.weekend} />
-          Jeu autorisé le week-end
         </label>
       </fieldset>
     </>

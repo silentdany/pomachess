@@ -1,4 +1,9 @@
+/* Système de design « Échecs en classe ».
+   Couleurs du CLAUDE.md, plus quelques teintes dérivées. Composants partagés en classes
+   globales simples (btn, card, pill, field…) ; la mise en page reste dans les CSS modules. */
+
 :root {
+  /* Couleurs de base (CLAUDE.md) */
   --bg: #fbf6ec;
   --card: #ffffff;
   --border: #e8dfcc;
@@ -7,15 +12,35 @@
   --text-2: #56665d;
   --accent: #f2b33d;
 
+  /* Teintes dérivées */
+  --bg-2: #f5eddc;
+  --border-strong: #d8cab0;
+  --green-700: #173b2c;
+  --green-500: #2f6a50;
+  --green-100: #dcebe0;
+  --green-50: #eef5ef;
+  --accent-soft: #fdf0d3;
+  --accent-ink: #6b4a00;
+  --danger: #9b2c1f;
+  --danger-soft: #fbe7e3;
+
+  /* Échiquier */
   --sq-light: #efe3c8;
   --sq-dark: #527c57;
   --last-move-light: #f3d98a;
   --last-move-dark: #bfa548;
   --selected: #f2c14e;
 
+  /* Formes */
   --tap: 44px;
   --btn: 52px;
-  --radius: 14px;
+  --radius: 16px;
+  --radius-sm: 12px;
+  --radius-lg: 24px;
+  --shadow-sm: 0 1px 2px rgba(27, 42, 34, 0.06), 0 1px 3px rgba(27, 42, 34, 0.05);
+  --shadow: 0 1px 2px rgba(27, 42, 34, 0.04), 0 6px 20px rgba(27, 42, 34, 0.07);
+  --shadow-lg: 0 10px 40px rgba(27, 42, 34, 0.2);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 * {
@@ -26,6 +51,7 @@
 
 html {
   height: 100%;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
@@ -33,17 +59,489 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-lexend), system-ui, sans-serif;
+  font-size: 16px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
 a {
   color: var(--green);
+  text-underline-offset: 3px;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+ul,
+ol {
+  list-style: none;
 }
 
 :focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* ---------- Boutons ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s,
+    transform 0.1s var(--ease);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--green);
+  color: #fff;
+  box-shadow: 0 2px 0 var(--green-700);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--green-500);
+}
+
+.btn-accent {
+  background: var(--accent);
+  color: var(--text);
+  box-shadow: 0 2px 0 #c98f22;
+}
+.btn-accent:hover:not(:disabled) {
+  background: #f5c25e;
+}
+
+.btn-soft {
+  background: var(--green-50);
+  color: var(--green);
+}
+.btn-soft:hover:not(:disabled) {
+  background: var(--green-100);
+}
+
+.btn-outline {
+  background: var(--card);
+  color: var(--green);
+  box-shadow: inset 0 0 0 2px var(--green-100);
+}
+.btn-outline:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 2px var(--green);
+}
+
+.btn-ghost {
+  min-height: var(--tap);
+  padding: 0 12px;
+  background: transparent;
+  color: var(--text-2);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--bg-2);
+  color: var(--text);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+}
+.btn-danger:hover:not(:disabled) {
+  background: #b23527;
+}
+
+.btn-danger-soft {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.btn-danger-soft:hover:not(:disabled) {
+  background: #f6d3cc;
+}
+
+.btn-primary:disabled,
+.btn-accent:disabled,
+.btn-danger:disabled {
+  background: var(--bg-2);
+  color: var(--text-2);
+  box-shadow: none;
+}
+.btn-soft:disabled,
+.btn-outline:disabled,
+.btn-ghost:disabled,
+.btn-danger-soft:disabled {
+  opacity: 0.55;
+}
+
+.btn-lg {
+  min-height: 56px;
+  padding: 0 28px;
+  border-radius: var(--radius);
+  font-size: 18px;
+}
+
+.btn-sm {
+  min-height: var(--tap);
+  padding: 0 14px;
+  font-size: 15px;
+}
+
+.btn-block {
+  width: 100%;
+}
+
+.btn-icon {
+  width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+}
+
+/* ---------- Surfaces ---------- */
+
+.card {
+  background: var(--card);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  padding: 20px;
+}
+
+.avatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+}
+
+/* Pastilles de statut : toujours un texte, souvent une forme. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--bg-2);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.pill-green {
+  background: var(--green-50);
+  color: var(--green);
+}
+.pill-accent {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.pill-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.eyebrow {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.muted {
+  color: var(--text-2);
+}
+
+.small {
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+/* Message en encart */
+.notice {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+.notice > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--green);
+}
+.notice-accent {
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+.notice-accent > svg {
+  color: var(--accent-ink);
+}
+.notice-danger {
+  background: var(--danger-soft);
+  box-shadow: none;
+  color: #6e1f16;
+}
+.notice-danger > svg {
+  color: var(--danger);
+}
+
+/* ---------- Formulaires ---------- */
+
+.field {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.input {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 8px 12px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 400;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.input:focus {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px var(--green-100);
+}
+
+/* Cases à cocher et boutons radio « jetons » : le contrôle natif reste, juste habillé. */
+.choice {
+  position: relative;
+  display: inline-flex;
+}
+.choice input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+.choice span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-2);
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s,
+    color 0.15s;
+}
+.choice span::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--border-strong);
+  transition: box-shadow 0.15s;
+}
+.choice input[type="checkbox"] + span::before {
+  border-radius: 5px;
+}
+.choice input:checked + span {
+  background: var(--green-50);
+  box-shadow: inset 0 0 0 2px var(--green);
+  color: var(--green);
+}
+.choice input:checked + span::before {
+  box-shadow: inset 0 0 0 5px var(--green);
+}
+.choice input[type="checkbox"]:checked + span::before {
+  background: var(--green)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")
+    center / 12px no-repeat;
+  box-shadow: none;
+}
+.choice input:focus-visible + span {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.choice input:disabled + span {
+  opacity: 0.5;
+}
+
+/* Interrupteur (case à cocher native, habillée) */
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: var(--tap);
+  cursor: pointer;
+  font-weight: 600;
+}
+.switch input {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 48px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.switch input::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s var(--ease);
+}
+.switch input:checked {
+  background: var(--green);
+}
+.switch input:checked::after {
+  transform: translateX(20px);
+}
+
+/* ---------- Fenêtres ---------- */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(23, 36, 29, 0.5);
+  backdrop-filter: blur(3px);
+  animation: fade-in 0.2s ease-out;
+}
+
+.dialog {
+  width: min(440px, 100%);
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 32px 24px 24px;
+  border-radius: 28px;
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+  animation: pop-in 0.28s var(--ease);
+}
+
+/* Feuille qui monte du bas sur téléphone, fenêtre centrée ailleurs. */
+@media (max-width: 600px) {
+  .scrim-sheet {
+    place-items: end stretch;
+    padding: 0;
+  }
+  .scrim-sheet .dialog {
+    width: 100%;
+    border-radius: 28px 28px 0 0;
+    padding-bottom: max(24px, env(safe-area-inset-bottom));
+    animation: slide-up 0.3s var(--ease);
+  }
+}
+
+.dialog-title {
+  font-size: 24px;
+  color: var(--green);
+}
+
+.dialog-actions {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94) translateY(8px);
+  }
+}
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.spinner {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 3px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -53,5 +551,10 @@ a {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+  .spinner {
+    animation: none;
+    border-right-color: currentColor;
+    opacity: 0.5;
   }
 }

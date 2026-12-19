@@ -10,6 +10,8 @@ import { exportGames, getSwiss, getSwissResults, type SwissInfo, type SwissStand
 import { readClub, requireStaff } from "@/lib/staff";
 
 import { EntrerMaitre } from "../../entrer-maitre";
+import { Icon } from "@/components/icon";
+
 import styles from "../../maitre.module.css";
 import { ActionButton } from "../../ui";
 import { arreterSuisse, lancerRondeSuivante, supprimerEvenement, terminerRonde } from "../actions";
@@ -36,9 +38,9 @@ export default async function Evenement({ params }: PageProps<"/maitre/evenement
     <>
       <header className={styles.header}>
         <div>
-          <p className={styles.crumb}>
-            <Link href="/maitre/evenements">Événements ›</Link>
-          </p>
+          <Link href="/maitre/evenements" className={styles.crumb}>
+            <Icon name="arrow-left" size={16} /> Événements
+          </Link>
           <h1 className={styles.title}>{event.name}</h1>
           <p className={styles.meta}>
             {event.kind === "round" ? "Ronde" : "Tournoi suisse"} · {event.clockMinutes} minutes
@@ -70,7 +72,7 @@ async function Round({ event, nameOf }: { event: EventRow; nameOf: (id: string) 
   return (
     <>
       <div className={styles.actions}>
-        <span className={event.status === "running" ? `${styles.pill} ${styles.pillActive}` : styles.pill}>
+        <span className={event.status === "running" ? "pill pill-accent" : "pill"}>
           {STATUS_LABEL[event.status]}
         </span>
         {event.status === "running" && (
@@ -147,7 +149,7 @@ function TableResult({ state, gameId }: { state: ReturnType<typeof tableState>; 
       return <span className={styles.muted}>Annulée, à rejouer</span>;
     case "en-cours":
       return (
-        <span className={`${styles.pill} ${styles.pillActive}`}>
+        <span className="pill pill-green">
           {gameId ? (
             <a href={`https://lichess.org/${gameId}`} target="_blank" rel="noreferrer">
               En cours
@@ -205,7 +207,7 @@ async function Swiss({
   return (
     <>
       <div className={styles.actions}>
-        <span className={status === "running" ? `${styles.pill} ${styles.pillActive}` : styles.pill}>
+        <span className={status === "running" ? "pill pill-accent" : "pill"}>
           {info && status === "running" ? `Ronde ${info.round} sur ${info.nbRounds}` : STATUS_LABEL[status]}
         </span>
         {status === "running" && (
@@ -237,7 +239,7 @@ async function Swiss({
           <h2 id="infos" className={styles.cardTitle}>
             Le tournoi
           </h2>
-          <ul className={styles.groupList}>
+          <ul className={styles.factList}>
             {start && <li>Début : {start}</li>}
             <li>Groupes : {groups.map((g) => g.name).join(", ") || "—"}</li>
             {info && (
@@ -251,7 +253,7 @@ async function Swiss({
             )}
             <li>
               <a href={`https://lichess.org/swiss/${lichessId}`} target="_blank" rel="noreferrer">
-                Voir sur Lichess
+                Voir sur Lichess <Icon name="external" size={14} />
               </a>
             </li>
           </ul>

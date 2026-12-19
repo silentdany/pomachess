@@ -5,6 +5,8 @@ import { requireStaff } from "@/lib/staff";
 
 import { enregistrerObjectif, enregistrerReglesEcole } from "../actions";
 import { EntrerMaitre } from "../entrer-maitre";
+import { Icon } from "@/components/icon";
+
 import styles from "../maitre.module.css";
 import { RuleFields, ruleKey } from "../rule-fields";
 import { StatusForm } from "../ui";
@@ -35,17 +37,20 @@ export default async function Reglages() {
       <div className={styles.columns}>
         <section aria-labelledby="regles-ecole" className={`${styles.card} ${styles.wide}`}>
           <h2 id="regles-ecole" className={styles.cardTitle}>
-            Règles de l&apos;école
+            <Icon name="sliders" /> Règles de l&apos;école
           </h2>
-          <p className={styles.note}>
-            Elles valent pour tous les groupes qui n&apos;ont pas leurs propres règles.
-            {!schoolRule &&
-              " Pas encore de règle : chaque élève défie son groupe seulement, toutes les cadences, à toute heure, week-end compris."}
+          <p className="notice">
+            <Icon name="info" />
+            <span>
+              Elles valent pour tous les groupes qui n&apos;ont pas leurs propres règles.
+              {!schoolRule &&
+                " Pas encore de règle : chaque élève défie son groupe seulement, toutes les cadences, à toute heure, week-end compris."}
+            </span>
           </p>
           <StatusForm key={ruleKey(rule) + String(schoolRule !== null)} action={enregistrerReglesEcole}>
             <RuleFields rule={rule} />
             <div>
-              <button type="submit" className={styles.primary}>
+              <button type="submit" className="btn btn-primary">
                 Enregistrer
               </button>
             </div>
@@ -54,17 +59,17 @@ export default async function Reglages() {
 
         <section aria-labelledby="objectif" className={`${styles.card} ${styles.narrow}`}>
           <h2 id="objectif" className={styles.cardTitle}>
-            Objectif de la classe
+            <Icon name="target" /> Objectif de la classe
           </h2>
           <p className={styles.small}>
             Les élèves voient une barre commune : les parties jouées entre élèves de l&apos;école depuis lundi. Pas de
             classement.
           </p>
           <StatusForm key={ctx.school.weeklyGoal} action={enregistrerObjectif}>
-            <label className={styles.field}>
+            <label className="field">
               Parties par semaine
               <input
-                className={styles.input}
+                className="input"
                 name="objectif"
                 type="number"
                 min={1}
@@ -74,7 +79,7 @@ export default async function Reglages() {
               />
             </label>
             <div>
-              <button type="submit" className={styles.primary}>
+              <button type="submit" className="btn btn-primary">
                 Enregistrer
               </button>
             </div>

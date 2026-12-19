@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 
+import { Avatar } from "@/components/avatar";
+import { Icon, type IconName } from "@/components/icon";
 import { listEvents } from "@/lib/events";
 import { groupedIds, listGroups } from "@/lib/groups";
 import { readClub, requireStaff } from "@/lib/staff";
-
-import { Suspense } from "react";
 
 import { creerGroupe, repondreDemande } from "./actions";
 import { ActivityCard, ActivityFrame } from "./activity";
@@ -17,6 +18,18 @@ export const metadata: Metadata = { title: "Tableau de bord" };
 
 // Dépend de la session et de Lichess : rendu à la requête.
 export const instant = false;
+
+function Stat({ icon, value, label, hot }: { icon: IconName; value: number | string; label: string; hot?: boolean }) {
+  return (
+    <div className={hot ? `${styles.stat} ${styles.statHot}` : styles.stat}>
+      <span className={styles.statIcon}>
+        <Icon name={icon} size={22} />
+      </span>
+      <span className={styles.statValue}>{value}</span>
+      <span className={styles.statLabel}>{label}</span>
+    </div>
+  );
+}
 
 export default async function TableauDeBord() {
   const access = await requireStaff();
@@ -37,80 +50,93 @@ export default async function TableauDeBord() {
     <>
       <header className={styles.header}>
         <div>
+          <p className="eyebrow">{ctx.school.name}</p>
           <h1 className={styles.title}>Bonjour {ctx.session.username}</h1>
           <p className={styles.meta}>
-            {ctx.school.name} · club Lichess{" "}
+            Club Lichess{" "}
             <a href={`https://lichess.org/team/${ctx.school.lichessTeamId}`} target="_blank" rel="noreferrer">
               {ctx.school.lichessTeamId}
+              <Icon name="external" size={14} />
             </a>
           </p>
         </div>
+        <Link href="/maitre/evenements" className="btn btn-accent">
+          <Icon name="trophy" /> Lancer une ronde
+        </Link>
       </header>
 
       <section aria-label="Chiffres" className={styles.stats}>
-        <div className={styles.stat}>
-          <span className={styles.statValue}>{placed.size}</span>
-          <span className={styles.statLabel}>élèves dans un groupe</span>
-        </div>
-        <div className={styles.stat}>
-          <span className={styles.statValue}>{groups.length}</span>
-          <span className={styles.statLabel}>{groups.length > 1 ? "groupes" : "groupe"}</span>
-        </div>
-        <div className={styles.stat}>
-          <span className={styles.statValue}>{club.kind === "ok" ? withoutGroup.length : "–"}</span>
-          <span className={styles.statLabel}>membres du club sans groupe</span>
-        </div>
-        <div className={requests.length > 0 ? `${styles.stat} ${styles.statHot}` : styles.stat}>
-          <span className={styles.statValue}>{club.kind === "ok" ? requests.length : "–"}</span>
-          <span className={styles.statLabel}>demandes en attente</span>
-        </div>
+        <Stat icon="users" value={placed.size} label="élèves dans un groupe" />
+        <Stat icon="school" value={groups.length} label={groups.length > 1 ? "groupes" : "groupe"} />
+        <Stat icon="user-plus" value={club.kind === "ok" ? withoutGroup.length : "–"} label="membres du club sans groupe" />
+        <Stat
+          icon="alert"
+          value={club.kind === "ok" ? requests.length : "–"}
+          label="demandes en attente"
+          hot={requests.length > 0}
+        />
       </section>
 
       <div className={styles.columns}>
-        <section aria-labelledby="groupes" className={`${styles.card} ${styles.wide}`}>
-          <h2 id="groupes" className={styles.cardTitle}>
-            Groupes
-          </h2>
-          {groups.length === 0 ? (
-            <p className={styles.muted}>Aucun groupe pour l&apos;instant. Créez le premier ci-dessous.</p>
-          ) : (
-            <ul className={styles.groupList}>
-              {groups.map((g) => (
-                <li key={g.id}>
-                  <Link href={`/maitre/groupes/${g.id}`} className={styles.groupLink}>
-                    <span>
-                      <span className={styles.groupName}>{g.name}</span>
-                      <br />
-                      <span className={styles.small}>
-                        {g.members} {g.members > 1 ? "élèves" : "élève"}
-                        {g.paused > 0 && ` · ${g.paused} en pause`}
-                        {g.slotLabel && ` · ${g.slotLabel}`}
-                      </span>
-                    </span>
-                    <span className={styles.small}>{g.ownRule ? "Règles du groupe" : "Règles de l'école"} ›</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <StatusForm action={creerGroupe}>
-            <h3 className={styles.legend}>Nouveau groupe</h3>
-            <div className={styles.row}>
-              <label className={styles.field}>
-                Nom
-                <input className={styles.input} name="nom" required maxLength={60} placeholder="CM2 confirmés" />
-              </label>
-              <label className={styles.field}>
-                Créneau (facultatif)
-                <input className={styles.input} name="creneau" maxLength={60} placeholder="jeudi midi" />
-              </label>
-              <button type="submit" className={styles.primary}>
-                Créer
-              </button>
+        <div className={styles.wideStack}>
+          <section aria-labelledby="groupes" className={styles.card}>
+            <div className={styles.cardHead}>
+              <h2 id="groupes" className={styles.cardTitle}>
+                Groupes
+              </h2>
             </div>
-          </StatusForm>
-        </section>
+            {groups.length === 0 ? (
+              <div className={styles.emptyState}>
+                <Icon name="users" size={32} />
+                <p>Aucun groupe pour l&apos;instant. Créez le premier ci-dessous.</p>
+              </div>
+            ) : (
+              <ul className={styles.groupGrid}>
+                {groups.map((g) => (
+                  <li key={g.id}>
+                    <Link href={`/maitre/groupes/${g.id}`} className={styles.groupCard}>
+                      <span className={styles.groupTop}>
+                        <span className={styles.groupName}>{g.name}</span>
+                        <Icon name="chevron-right" />
+                      </span>
+                      {g.slotLabel && (
+                        <span className={styles.small}>
+                          <Icon name="clock" size={14} /> {g.slotLabel}
+                        </span>
+                      )}
+                      <span className={styles.groupFacts}>
+                        <span className="pill">
+                          {g.members} {g.members > 1 ? "élèves" : "élève"}
+                        </span>
+                        {g.paused > 0 && <span className="pill pill-accent">{g.paused} en pause</span>}
+                        <span className={g.ownRule ? "pill pill-green" : "pill"}>
+                          {g.ownRule ? "Règles du groupe" : "Règles de l'école"}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <StatusForm action={creerGroupe} className={styles.inlineForm}>
+              <h3 className={styles.legend}>Nouveau groupe</h3>
+              <div className={styles.row}>
+                <label className="field">
+                  <span>Nom</span>
+                  <input className="input" name="nom" required maxLength={60} placeholder="CM2 confirmés" />
+                </label>
+                <label className="field">
+                  <span>Créneau (facultatif)</span>
+                  <input className="input" name="creneau" maxLength={60} placeholder="jeudi midi" />
+                </label>
+                <button type="submit" className="btn btn-primary">
+                  <Icon name="plus" /> Créer
+                </button>
+              </div>
+            </StatusForm>
+          </section>
+        </div>
 
         <div className={styles.narrow}>
           <Suspense fallback={<ActivityFrame />}>
@@ -122,43 +148,27 @@ export default async function TableauDeBord() {
             />
           </Suspense>
 
-          <section aria-labelledby="evenements" className={styles.card}>
-            <h2 id="evenements" className={styles.cardTitle}>
-              Événements
-            </h2>
-            {upcoming.length === 0 ? (
-              <p className={styles.muted}>Aucun événement prévu.</p>
-            ) : (
-              <ul className={styles.groupList}>
-                {upcoming.map((e) => (
-                  <li key={e.id}>
-                    <Link href={`/maitre/evenements/${e.id}`} className={styles.groupLink}>
-                      <span className={styles.groupName}>{e.name}</span>
-                      <span className={styles.small}>{e.status === "running" ? "En cours" : "Prévu"} ›</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <p className={styles.small}>
-              <Link href="/maitre/evenements">Lancer une ronde ou un tournoi</Link>
-            </p>
-          </section>
-
           <section aria-labelledby="demandes" className={styles.card}>
             <h2 id="demandes" className={styles.cardTitle}>
-              Demandes d&apos;adhésion
+              <Icon name="user-plus" /> Demandes d&apos;adhésion
             </h2>
             {club.kind === "erreur" && (
               <p className={styles.error} role="alert">
+                <Icon name="alert" size={18} />
                 {club.message}
               </p>
             )}
             {club.kind === "ok" && requests.length === 0 && <p className={styles.muted}>Aucune demande.</p>}
             {requests.map((r) => (
               <div key={r.id} className={styles.request}>
+                <Avatar id={r.id} name={r.name} size={36} />
                 <span className={styles.requestName}>{r.name}</span>
-                <ActionButton action={repondreDemande.bind(null, r.id, "accept")} label="Accepter" variant="primary" />
+                <ActionButton
+                  action={repondreDemande.bind(null, r.id, "accept")}
+                  label="Accepter"
+                  variant="primary"
+                  icon="check"
+                />
                 <ActionButton
                   action={repondreDemande.bind(null, r.id, "decline")}
                   label="Refuser"
@@ -173,6 +183,31 @@ export default async function TableauDeBord() {
             )}
           </section>
 
+          <section aria-labelledby="evenements" className={styles.card}>
+            <h2 id="evenements" className={styles.cardTitle}>
+              <Icon name="calendar" /> Événements
+            </h2>
+            {upcoming.length === 0 ? (
+              <p className={styles.muted}>Aucun événement prévu.</p>
+            ) : (
+              <ul className={styles.linkList}>
+                {upcoming.map((e) => (
+                  <li key={e.id}>
+                    <Link href={`/maitre/evenements/${e.id}`} className={styles.linkRow}>
+                      <span className={styles.groupName}>{e.name}</span>
+                      <span className={e.status === "running" ? "pill pill-accent" : "pill"}>
+                        {e.status === "running" ? "En cours" : "Prévu"}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link href="/maitre/evenements" className={styles.moreLink}>
+              Lancer une ronde ou un tournoi <Icon name="chevron-right" size={16} />
+            </Link>
+          </section>
+
           {withoutGroup.length > 0 && (
             <section aria-labelledby="sans-groupe" className={styles.card}>
               <h2 id="sans-groupe" className={styles.cardTitle}>
@@ -182,6 +217,7 @@ export default async function TableauDeBord() {
               <ul className={styles.chips}>
                 {withoutGroup.map((m) => (
                   <li key={m.id} className={styles.chip}>
+                    <Avatar id={m.id} name={m.name} size={24} />
                     {m.name}
                   </li>
                 ))}

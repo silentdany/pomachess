@@ -658,8 +658,16 @@ export async function run(ctx) {
     const card = [...html.matchAll(/<div hidden id="S:\d+">([\s\S]*?)<\/div><script>/g)].map((x) => text(x[1])).find((s) => s.includes("À surveiller")) ?? "";
     assert.match(card, /\d+ \/ 1 partie entre élèves cette semaine/, card);
     const list = card.split("14 jours :")[1] ?? "";
-    for (const name of ["Zoe", "Maitre"]) assert.ok(list.includes(name), `${name} absent : ${card}`);
-    for (const name of ["Dodo", "Bob", "Alice", "Carla"]) assert.ok(!list.includes(name), `${name} signalé à tort : ${card}`);
+    // carla ne joue que si le tirage de la ronde (8.1) ne l'a pas mise exempte : sa partie de suisse reste en cours.
+    const carlaPlayed = (await mock("state")).games.some(
+      (g) =>
+        [g.players.white.user?.id, g.players.black.user?.id].includes("carla") &&
+        !["aborted", "noStart", "started", "created"].includes(g.status),
+    );
+    const flagged = ["Zoe", "Maitre", ...(carlaPlayed ? [] : ["Carla"])];
+    const fine = ["Dodo", "Bob", "Alice", ...(carlaPlayed ? ["Carla"] : [])];
+    for (const name of flagged) assert.ok(list.includes(name), `${name} absent : ${card}`);
+    for (const name of fine) assert.ok(!list.includes(name), `${name} signalé à tort : ${card}`);
   });
 
   await t("10.9", "page de groupe : parties sur 7 jours et dernière partie", async () => {

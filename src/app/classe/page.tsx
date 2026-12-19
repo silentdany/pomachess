@@ -3,7 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { signOut } from "@/app/auth/actions";
+import { EleveShell } from "@/app/eleve-shell";
+import { Icon } from "@/components/icon";
 import { schoolGames } from "@/lib/activity";
 import { classGames, weekStart } from "@/lib/activity-logic";
 import { type GameOutcome, tableState } from "@/lib/event-logic";
@@ -41,64 +42,92 @@ export default async function MaClasse({ searchParams }: PageProps<"/classe">) {
   const rematch = friends.find((f) => f.id === defier && f.available && f.clocks.length > 0);
   const initialPick = self?.now && rematch ? rematch.id : null;
 
+  const playing = access && self && !self.paused;
+
   return (
-    <main className={styles.page}>
-      <header className={styles.header}>
-        <div>
-          <h1 className={styles.title}>Ma classe</h1>
-          {access && <p className={styles.school}>{access.school.name}</p>}
+    <EleveShell active="classe" me={{ id: session.id, name: session.username }} school={access?.school.name}>
+      <div className={styles.page}>
+        <header className={styles.hello}>
+          <h1 className={styles.title}>Salut {session.username} !</h1>
+          {playing &&
+            (self.now ? (
+              <span className="pill pill-green">
+                <span aria-hidden>●</span> Tu peux jouer
+              </span>
+            ) : (
+              <span className="pill pill-accent">
+                <Icon name="moon" size={14} /> Pas l&apos;heure de jouer
+              </span>
+            ))}
+        </header>
+
+        {access?.staffRole && (
+          <Link href="/maitre" className={`notice ${styles.staffLink}`}>
+            <Icon name="school" />
+            <span>
+              <strong>Espace maître</strong>
+              <span className="small"> · groupes, élèves et règles</span>
+            </span>
+            <Icon name="chevron-right" />
+          </Link>
+        )}
+
+        <div className={styles.columns}>
+          <div className={styles.mainColumn}>
+            {!access && (
+              <p className="notice">
+                <Icon name="info" />
+                <span>Tu n&apos;es pas encore dans un groupe de l&apos;école. Demande à ton maître.</span>
+              </p>
+            )}
+
+            {self?.paused && (
+              <p className="notice notice-accent">
+                <Icon name="pause" />
+                <span>Les parties sont en pause pour toi. Demande à ton maître.</span>
+              </p>
+            )}
+
+            {playing && (
+              <ClasseLive
+                friends={friends}
+                canPlayNow={self.now}
+                windows={self.windows}
+                // Nouveau rendu toutes les deux minutes : les horaires passent.
+                refreshMs={120_000}
+                rounds={rounds}
+                swiss={swiss}
+                initialPick={initialPick}
+              />
+            )}
+          </div>
+
+          {access && (
+            <aside className={styles.aside}>
+              {/* Lu sur Lichess (en cache quelques minutes) : la page s'affiche sans attendre. */}
+              <Suspense fallback={<GoalCard goal={access.school.weeklyGoal} done={null} mine={null} />}>
+                <ClassGoal
+                  schoolId={access.school.id}
+                  timeZone={access.school.timezone}
+                  goal={access.school.weeklyGoal}
+                  me={session.id}
+                />
+              </Suspense>
+              <Link href="/mes-parties" className={`card ${styles.historyLink}`}>
+                <span className={styles.historyIcon}>
+                  <Icon name="history" size={22} />
+                </span>
+                <span>
+                  <strong>Mes parties</strong>
+                  <span className="small">Revois tes parties coup par coup.</span>
+                </span>
+                <Icon name="chevron-right" />
+              </Link>
+            </aside>
+          )}
         </div>
-        <form action={signOut}>
-          <button className={styles.secondary} type="submit">
-            Sortir
-          </button>
-        </form>
-      </header>
-
-      <p className={styles.me}>
-        Tu es <strong>{session.username}</strong> ·{" "}
-        <Link href="/mes-parties" className={styles.meLink}>
-          Mes parties
-        </Link>
-      </p>
-
-      {access?.staffRole && (
-        <p className={styles.note}>
-          <Link href="/maitre">Espace maître : groupes, élèves et règles</Link>
-        </p>
-      )}
-
-      {!access && (
-        <p className={styles.note}>Tu n&apos;es pas encore dans un groupe de l&apos;école. Demande à ton maître.</p>
-      )}
-
-      {self?.paused && <p className={styles.note}>Les parties sont en pause pour toi. Demande à ton maître.</p>}
-
-      {access && self && !self.paused && (
-        <ClasseLive
-          friends={friends}
-          canPlayNow={self.now}
-          windows={self.windows}
-          // Nouveau rendu toutes les deux minutes : les horaires passent.
-          refreshMs={120_000}
-          rounds={rounds}
-          swiss={swiss}
-          initialPick={initialPick}
-        />
-      )}
-
-      {access && (
-        // Lu sur Lichess (en cache quelques minutes) : la page s'affiche sans attendre.
-        <Suspense fallback={<GoalCard goal={access.school.weeklyGoal} done={null} mine={null} />}>
-          <ClassGoal
-            schoolId={access.school.id}
-            timeZone={access.school.timezone}
-            goal={access.school.weeklyGoal}
-            me={session.id}
-          />
-        </Suspense>
-      )}
-    </main>
+      </div>
+    </EleveShell>
   );
 }
 
@@ -123,30 +152,52 @@ async function weekProgress(schoolId: string, timeZone: string, me: string) {
   };
 }
 
+/** Anneau de progression : toute la classe joue ensemble vers le même but. */
 function GoalCard({ goal, done, mine }: { goal: number; done: number | null; mine: number | null }) {
   const reached = done !== null && done >= goal;
+  const ratio = Math.min(1, (done ?? 0) / goal);
+  const R = 42;
+  const C = 2 * Math.PI * R;
   return (
-    <section className={styles.goal} aria-labelledby="objectif">
-      <h2 id="objectif" className={styles.subtitle}>
+    <section className={`card ${styles.goal} ${reached ? styles.goalReached : ""}`} aria-labelledby="objectif">
+      <h2 id="objectif" className="eyebrow">
         Objectif de la classe
       </h2>
-      <p>
-        {goal} {goal > 1 ? "parties" : "partie"} entre copains cette semaine{reached ? " : bravo, c'est gagné !" : "."}
-      </p>
-      <div
-        className={styles.goalBar}
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={goal}
-        aria-valuenow={done ?? 0}
-        aria-label="Parties jouées par la classe"
-      >
-        <span style={{ width: `${Math.min(100, ((done ?? 0) / goal) * 100)}%` }} />
+      <div className={styles.goalBody}>
+        <div
+          className={styles.ring}
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={goal}
+          aria-valuenow={done ?? 0}
+          aria-label="Parties jouées par la classe"
+        >
+          <svg viewBox="0 0 100 100" aria-hidden>
+            <circle cx="50" cy="50" r={R} className={styles.ringTrack} />
+            <circle
+              cx="50"
+              cy="50"
+              r={R}
+              className={styles.ringFill}
+              strokeDasharray={C}
+              strokeDashoffset={C * (1 - ratio)}
+            />
+          </svg>
+          <span className={styles.ringValue}>
+            {reached ? <Icon name="star" size={30} /> : done === null ? "…" : done}
+          </span>
+        </div>
+        <div className={styles.goalText}>
+          <p>
+            {goal} {goal > 1 ? "parties" : "partie"} entre copains cette semaine
+            {reached ? " : bravo, c'est gagné !" : "."}
+          </p>
+          <p className="small">
+            {done === null ? "On compte les parties…" : `${done} sur ${goal}`}
+            {mine !== null && mine > 0 && ` · dont ${mine} ${mine > 1 ? "parties" : "partie"} pour toi`}
+          </p>
+        </div>
       </div>
-      <p className={styles.goalText}>
-        {done === null ? "On compte les parties…" : `${done} sur ${goal}`}
-        {mine !== null && mine > 0 && ` · dont ${mine} ${mine > 1 ? "parties" : "partie"} pour toi`}
-      </p>
     </section>
   );
 }

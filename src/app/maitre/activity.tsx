@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { Avatar } from "@/components/avatar";
+import { Icon } from "@/components/icon";
 import { schoolActivity } from "@/lib/activity";
 import { classGames, driftingAway, sinceText, studentActivity, weekStart } from "@/lib/activity-logic";
 
@@ -28,24 +30,41 @@ export async function ActivityCard({
     <ActivityFrame>
       {!ok && (
         <p className={styles.error} role="alert">
+          <Icon name="alert" size={18} />
           Lichess n&apos;a pas tout donné : chiffres incomplets.
         </p>
       )}
       <p>
-        <strong>
+        <strong className={styles.goalNumber}>
           {done} / {goal}
         </strong>{" "}
-        {goal > 1 ? "parties" : "partie"} entre élèves cette semaine. <Link href="/maitre/reglages">Changer l&apos;objectif</Link>
+        {goal > 1 ? "parties" : "partie"} entre élèves cette semaine.
       </p>
+      <div
+        className={styles.bar}
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={goal}
+        aria-valuenow={done}
+        aria-label="Objectif de la semaine"
+      >
+        <span style={{ width: `${Math.min(100, (done / goal) * 100)}%` }} />
+      </div>
+      <Link href="/maitre/reglages" className={styles.moreLink}>
+        Changer l&apos;objectif <Icon name="chevron-right" size={16} />
+      </Link>
       <h3 className={styles.legend}>À surveiller</h3>
       {drifting.length === 0 ? (
-        <p className={styles.muted}>Tout le monde a joué ces deux dernières semaines.</p>
+        <p className={styles.muted}>
+          <Icon name="check" size={16} /> Tout le monde a joué ces deux dernières semaines.
+        </p>
       ) : (
         <>
           <p className={styles.small}>Pas de partie depuis 14 jours :</p>
           <ul className={styles.chips}>
             {drifting.map((id) => (
-              <li key={id} className={styles.chip}>
+              <li key={id} className={`${styles.chip} ${styles.chipWarn}`}>
+                <Avatar id={id} name={names[id] ?? id} size={24} />
                 {names[id] ?? id}
               </li>
             ))}
@@ -60,9 +79,14 @@ export function ActivityFrame({ children }: { children?: ReactNode }) {
   return (
     <section aria-labelledby="activite" className={styles.card}>
       <h2 id="activite" className={styles.cardTitle}>
-        Activité
+        <Icon name="target" /> Activité
       </h2>
-      {children ?? <p className={styles.muted}>Lecture des parties sur Lichess…</p>}
+      {children ?? (
+        <p className={styles.muted}>
+          <span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} /> Lecture des parties sur
+          Lichess…
+        </p>
+      )}
     </section>
   );
 }

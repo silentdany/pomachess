@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { Icon } from "@/components/icon";
 import { getSession } from "@/lib/session";
 
 import styles from "./page.module.css";
@@ -15,6 +16,9 @@ const ERREURS: Record<string, string> = {
   expiree: "Reconnecte-toi.",
 };
 
+// Position décorative : quelques pièces sur un coin d'échiquier.
+const PIECES: Record<number, string> = { 2: "♚", 7: "♞", 9: "♟", 12: "♙", 17: "♘", 22: "♔", 13: "♝" };
+
 export default async function Accueil({ searchParams }: PageProps<"/">) {
   const session = await getSession();
   // /maitre renvoie lui-même vers /classe si le compte n'est pas maître.
@@ -25,22 +29,37 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
 
   return (
     <main className={styles.page}>
-      <div className={styles.card}>
-        <div className={styles.logo} aria-hidden>
-          ♞
+      <section className={styles.hero}>
+        <div className={styles.board} aria-hidden>
+          {Array.from({ length: 25 }, (_, i) => (
+            <span key={i} className={(Math.floor(i / 5) + (i % 5)) % 2 === 0 ? styles.light : styles.dark}>
+              {PIECES[i]}
+            </span>
+          ))}
         </div>
-        <h1 className={styles.title}>Échecs en classe</h1>
-        {message && (
-          <p className={styles.error} role="alert">
-            {message}
-          </p>
-        )}
-        {/* Lien simple (pas de préchargement) : la route démarre l'OAuth. */}
-        <a className={styles.primary} href="/auth/lichess">
-          Entrer avec Lichess
-        </a>
-      </div>
-      <a className={styles.staff} href="/auth/lichess?espace=maitre">
+
+        <div className={styles.text}>
+          <h1 className={styles.title}>Échecs en classe</h1>
+          <p className={styles.tagline}>Joue aux échecs avec les copains de ton école.</p>
+
+          {message && (
+            <p className="notice notice-accent" role="alert">
+              <Icon name="info" />
+              <span>{message}</span>
+            </p>
+          )}
+
+          {/* Lien simple (pas de préchargement) : la route démarre l'OAuth. */}
+          <a className={`btn btn-primary btn-lg btn-block ${styles.enter}`} href="/auth/lichess">
+            Entrer avec Lichess
+            <Icon name="chevron-right" />
+          </a>
+          <p className="small">Avec le compte Lichess donné par ton maître.</p>
+        </div>
+      </section>
+
+      <a className={`btn btn-ghost ${styles.staff}`} href="/auth/lichess?espace=maitre">
+        <Icon name="school" />
         Espace maître
       </a>
     </main>

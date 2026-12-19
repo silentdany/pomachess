@@ -1,9 +1,6 @@
 .page {
-  width: min(1100px, 100%);
-  margin: 0 auto;
-  padding: 16px;
   display: grid;
-  gap: 16px;
+  gap: 18px;
 }
 
 .header {
@@ -15,83 +12,157 @@
 }
 
 .title {
-  font-size: 26px;
+  font-size: clamp(26px, 4vw, 34px);
   color: var(--green);
 }
 
-.back {
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  padding: 0 18px;
-  border: 2px solid var(--green);
-  border-radius: 12px;
-  background: var(--card);
-  color: var(--green);
-  font-weight: 600;
-  text-decoration: none;
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.note {
-  padding: 16px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-
-/* Liste */
-.list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+.empty {
   display: grid;
-  gap: 10px;
+  justify-items: center;
+  gap: 12px;
+  padding: 40px 20px;
+  color: var(--text-2);
+  text-align: center;
+}
+
+/* ---------- Liste ---------- */
+
+.list {
+  display: grid;
+  gap: 8px;
 }
 
 .item {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 14px;
-  min-height: 64px;
-  padding: 10px 16px;
+  min-height: 72px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
   background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
   color: var(--text);
   text-decoration: none;
+  transition: box-shadow 0.2s;
 }
 
-.link:hover {
-  border-color: var(--green);
+a.item:hover {
+  box-shadow:
+    inset 0 0 0 2px var(--green-100),
+    var(--shadow);
 }
 
-.icon {
-  font-size: 28px;
+.itemMuted {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--border);
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+
+.gagnee {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.perdue {
+  background: var(--green-50);
+  color: var(--green);
+}
+
+.nulle {
+  background: #e8eef6;
+  color: #2d4f7c;
+}
+
+.annulee {
+  background: var(--bg-2);
+  color: var(--text-2);
 }
 
 .what {
   display: grid;
-  flex: 1;
-  font-size: 18px;
+  line-height: 1.3;
+}
+
+.what strong {
+  font-size: 17px;
+}
+
+.against {
+  color: var(--text-2);
+  overflow-wrap: anywhere;
 }
 
 .when {
+  font-size: 14px;
   color: var(--text-2);
-  font-size: 15px;
+  text-align: right;
 }
 
 .see {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 76px;
+  justify-content: flex-end;
   color: var(--green);
   font-weight: 600;
 }
 
-/* Revue */
+@media (max-width: 560px) {
+  .item {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .when {
+    grid-column: 2;
+    grid-row: 2;
+    text-align: left;
+    margin-top: -10px;
+  }
+  .badge {
+    grid-row: span 2;
+  }
+  .see {
+    grid-row: span 2;
+    min-width: 24px;
+  }
+  .seeText {
+    display: none;
+  }
+}
+
+/* ---------- Revue ---------- */
+
+.reviewHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reviewTitle {
+  font-size: clamp(22px, 3.5vw, 28px);
+  color: var(--green);
+}
+
 .review {
   display: grid;
-  gap: 20px;
-  grid-template-columns: minmax(0, auto) minmax(240px, 320px);
+  grid-template-columns: minmax(0, auto) minmax(260px, 320px);
   align-items: start;
   justify-content: center;
+  gap: 28px;
 }
 
 @media (max-width: 860px) {
@@ -103,44 +174,98 @@
 
 .boardColumn {
   display: grid;
-  gap: 6px;
-  width: min(92vw, calc(100dvh - 220px), 640px);
+  gap: 10px;
+  width: min(92vw, calc(100dvh - 260px), 620px);
+}
+
+.boardFrame {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 6px var(--card),
+    0 0 0 7px var(--border),
+    var(--shadow);
 }
 
 .board {
   width: 100%;
-  aspect-ratio: 1;
+  height: 100%;
+  border-radius: 6px;
+  overflow: hidden;
 }
 
 .player {
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.colorDot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.white {
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--text-2);
+}
+
+.black {
+  background: var(--text);
 }
 
 .side {
   display: grid;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
+  max-width: 520px;
 }
 
 .position {
   font-size: 18px;
-  font-weight: 600;
+  font-weight: 700;
+  min-height: 1.5em;
 }
 
 .controls {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: 1fr 1.3fr 1.3fr 1fr;
   gap: 8px;
 }
 
 .controls button {
-  min-height: 52px;
-  border: 2px solid var(--green);
-  border-radius: 12px;
-  background: var(--card);
+  display: grid;
+  place-items: center;
+  min-height: 56px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--green-50);
   color: var(--green);
-  font-size: 22px;
   cursor: pointer;
+  transition:
+    background-color 0.15s,
+    transform 0.1s var(--ease);
+}
+
+.controls button:hover:not(:disabled) {
+  background: var(--green-100);
+}
+
+.controls button:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.controls .next {
+  background: var(--green);
+  color: #fff;
+  box-shadow: 0 2px 0 var(--green-700);
+}
+
+.controls .next:hover:not(:disabled) {
+  background: var(--green-500);
 }
 
 .controls button:disabled {
@@ -148,17 +273,19 @@
   cursor: default;
 }
 
+.keys {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
 .moves {
-  list-style: none;
-  margin: 0;
-  padding: 8px;
-  max-height: 40dvh;
-  overflow-y: auto;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
   display: grid;
   gap: 2px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--bg);
 }
 
 .moves li {
@@ -170,21 +297,28 @@
 
 .moveNumber {
   color: var(--text-2);
+  font-size: 14px;
+  text-align: right;
+  padding-right: 4px;
 }
 
 .move {
-  min-height: 44px;
+  min-height: var(--tap);
+  padding: 0 10px;
   border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--text);
-  font: inherit;
+  border-radius: 10px;
+  background: transparent;
   text-align: left;
-  padding: 0 8px;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.moveCurrent {
+.move:hover {
+  background: var(--card);
+}
+
+.moveCurrent,
+.moveCurrent:hover {
   background: var(--accent);
-  font-weight: 700;
+  color: var(--text);
 }

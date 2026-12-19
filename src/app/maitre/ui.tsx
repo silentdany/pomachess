@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, startTransition, useActionState, useState, useTransition } from "react";
 
+import { Icon, type IconName } from "@/components/icon";
+
 import type { ActionResult } from "./actions";
 import styles from "./maitre.module.css";
 
@@ -35,6 +37,7 @@ export function StatusForm({
       </fieldset>
       {state && state.message && (
         <p className={state.ok ? styles.ok : styles.error} role={state.ok ? "status" : "alert"}>
+          <Icon name={state.ok ? "check" : "alert"} size={18} />
           {state.message}
         </p>
       )}
@@ -42,16 +45,24 @@ export function StatusForm({
   );
 }
 
+const VARIANTS = {
+  primary: "btn btn-primary btn-sm",
+  secondary: "btn btn-outline btn-sm",
+  danger: "btn btn-danger-soft btn-sm",
+} as const;
+
 /** Bouton qui appelle une server action, avec confirmation facultative. */
 export function ActionButton({
   action,
   label,
   variant = "secondary",
+  icon,
   confirm,
 }: {
   action: () => Promise<ActionResult>;
   label: string;
-  variant?: "primary" | "secondary" | "danger";
+  variant?: keyof typeof VARIANTS;
+  icon?: IconName;
   confirm?: { question: string; yes: string };
 }) {
   const [pending, start] = useTransition();
@@ -70,10 +81,10 @@ export function ActionButton({
     return (
       <span className={styles.confirm} role="group" aria-label={confirm.question}>
         <span>{confirm.question}</span>
-        <button type="button" className={styles.danger} disabled={pending} onClick={run}>
+        <button type="button" className="btn btn-danger btn-sm" disabled={pending} onClick={run}>
           {confirm.yes}
         </button>
-        <button type="button" className={styles.secondary} disabled={pending} onClick={() => setAsking(false)}>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={pending} onClick={() => setAsking(false)}>
           Annuler
         </button>
       </span>
@@ -83,10 +94,11 @@ export function ActionButton({
     <span className={styles.actionCell}>
       <button
         type="button"
-        className={styles[variant]}
+        className={VARIANTS[variant]}
         disabled={pending}
         onClick={() => (confirm ? setAsking(true) : run())}
       >
+        {pending ? <span className="spinner" style={{ width: 16, height: 16, borderWidth: 2 }} /> : icon && <Icon name={icon} size={18} />}
         {label}
       </button>
       {error && (
@@ -98,11 +110,11 @@ export function ActionButton({
   );
 }
 
-const LINKS = [
-  { href: "/maitre", label: "Tableau de bord", match: (p: string) => p === "/maitre" || p.startsWith("/maitre/groupes") },
-  { href: "/maitre/evenements", label: "Événements", match: (p: string) => p.startsWith("/maitre/evenements") },
-  { href: "/maitre/reglages", label: "Réglages de l'école", match: (p: string) => p.startsWith("/maitre/reglages") },
-  { href: "/classe", label: "Côté élève", match: () => false },
+const LINKS: { href: string; label: string; icon: IconName; match: (p: string) => boolean }[] = [
+  { href: "/maitre", label: "Tableau de bord", icon: "dashboard", match: (p) => p === "/maitre" || p.startsWith("/maitre/groupes") },
+  { href: "/maitre/evenements", label: "Événements", icon: "calendar", match: (p) => p.startsWith("/maitre/evenements") },
+  { href: "/maitre/reglages", label: "Réglages de l'école", icon: "sliders", match: (p) => p.startsWith("/maitre/reglages") },
+  { href: "/classe", label: "Côté élève", icon: "users", match: () => false },
 ];
 
 export function MaitreNav() {
@@ -118,7 +130,8 @@ export function MaitreNav() {
               className={current ? `${styles.navLink} ${styles.navCurrent}` : styles.navLink}
               aria-current={current ? "page" : undefined}
             >
-              {l.label}
+              <Icon name={l.icon} />
+              <span>{l.label}</span>
             </Link>
           </li>
         );

@@ -1,0 +1,173 @@
+.shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(251, 246, 236, 0.86);
+  backdrop-filter: saturate(1.4) blur(12px);
+  border-bottom: 1px solid rgba(232, 223, 204, 0.7);
+}
+
+.headerInner {
+  width: min(1040px, 100%);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 8px 20px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.logo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--green);
+  color: #fff;
+  font-family: "Noto Sans Symbols 2", "Segoe UI Symbol", "Apple Symbols", serif;
+  font-size: 26px;
+  line-height: 1;
+  box-shadow: 0 2px 0 var(--green-700);
+}
+
+.brandText {
+  display: grid;
+  min-width: 0;
+}
+
+.brandName {
+  font-weight: 700;
+  color: var(--green);
+  line-height: 1.2;
+}
+
+.brandSchool {
+  font-size: 13px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topNav {
+  display: flex;
+  gap: 4px;
+  margin: 0 auto;
+}
+
+.topLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 0 16px;
+  border-radius: 999px;
+  color: var(--text-2);
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+.topLink:hover {
+  background: var(--bg-2);
+  color: var(--text);
+}
+
+.topLink.current {
+  background: var(--green);
+  color: #fff;
+}
+
+.me {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.topNav + .me {
+  margin-left: 0;
+}
+
+.meName {
+  font-weight: 600;
+  max-width: 14ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.main {
+  flex: 1;
+  width: min(1040px, 100%);
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+}
+
+.tabBar {
+  display: none;
+}
+
+/* Téléphone : onglets en bas, nom masqué en haut. */
+@media (max-width: 720px) {
+  .topNav,
+  .meName {
+    display: none;
+  }
+
+  .main {
+    padding: 16px 16px calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .tabBar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: saturate(1.4) blur(12px);
+    box-shadow: 0 -1px 0 var(--border), 0 -8px 24px rgba(27, 42, 34, 0.06);
+  }
+
+  .tab {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    min-height: 56px;
+    padding: 6px;
+    border-radius: 16px;
+    color: var(--text-2);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .tab.current {
+    background: var(--green-50);
+    color: var(--green);
+  }
+}

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { Avatar } from "@/components/avatar";
+import { Icon } from "@/components/icon";
 import { describeRule, getGroupRule, getMembers, getSchoolRule, groupedIds, NO_RULE } from "@/lib/groups";
 import { groupOfSchool, readClub, requireStaff } from "@/lib/staff";
 
@@ -61,7 +63,7 @@ export default async function Groupe({ params }: PageProps<"/maitre/groupes/[id]
       <header className={styles.header}>
         <div>
           <Link href="/maitre" className={styles.crumb}>
-            Tableau de bord ›
+            <Icon name="arrow-left" size={16} /> Tableau de bord
           </Link>
           <h1 className={styles.title}>{group.name}</h1>
           <p className={styles.meta}>
@@ -96,10 +98,15 @@ export default async function Groupe({ params }: PageProps<"/maitre/groupes/[id]
                     {members.map((m) => (
                       <tr key={m.id}>
                         <th scope="row">
-                          {nameOf(m.id)}
-                          {club.kind === "ok" && !names.has(m.id) && (
-                            <span className={styles.small}> · plus dans le club</span>
-                          )}
+                          <span className={styles.who}>
+                            <Avatar id={m.id} name={nameOf(m.id)} size={32} />
+                            <span>
+                              {nameOf(m.id)}
+                              {club.kind === "ok" && !names.has(m.id) && (
+                                <span className={styles.small}> · plus dans le club</span>
+                              )}
+                            </span>
+                          </span>
                         </th>
                         <td>
                           <Suspense fallback="…">
@@ -112,7 +119,8 @@ export default async function Groupe({ params }: PageProps<"/maitre/groupes/[id]
                           </Suspense>
                         </td>
                         <td>
-                          <span className={`${styles.pill} ${m.paused ? styles.pillPaused : styles.pillActive}`}>
+                          <span className={m.paused ? "pill pill-accent" : "pill pill-green"}>
+                            {m.paused ? <Icon name="pause" size={12} /> : <span aria-hidden>●</span>}
                             {m.paused ? "En pause" : "Actif"}
                           </span>
                         </td>
@@ -123,9 +131,14 @@ export default async function Groupe({ params }: PageProps<"/maitre/groupes/[id]
                                 action={mettreEnPause.bind(null, group.id, m.id, false)}
                                 label="Réactiver"
                                 variant="primary"
+                                icon="play"
                               />
                             ) : (
-                              <ActionButton action={mettreEnPause.bind(null, group.id, m.id, true)} label="Pause" />
+                              <ActionButton
+                                action={mettreEnPause.bind(null, group.id, m.id, true)}
+                                label="Pause"
+                                icon="pause"
+                              />
                             )}
                             <ActionButton
                               action={retirerEleve.bind(null, group.id, m.id)}
@@ -160,20 +173,20 @@ export default async function Groupe({ params }: PageProps<"/maitre/groupes/[id]
             {candidates.length > 0 && (
               <StatusForm action={ajouterEleves.bind(null, group.id)}>
                 <p className={styles.small}>Membres du club Lichess. Ceux qui n&apos;ont encore aucun groupe sont en premier.</p>
-                <div className={styles.checkGrid}>
+                <div className={styles.choices}>
                   {candidates.map((m) => (
-                    <label key={m.id} className={styles.check}>
+                    <label key={m.id} className="choice">
                       <input type="checkbox" name="eleve" value={m.id} />
                       <span>
                         {m.name}
-                        {!placed.has(m.id) && <span className={styles.small}> · sans groupe</span>}
+                        {!placed.has(m.id) && <em className={styles.tag}>sans groupe</em>}
                       </span>
                     </label>
                   ))}
                 </div>
                 <div>
-                  <button type="submit" className={styles.primary}>
-                    Ajouter au groupe
+                  <button type="submit" className="btn btn-primary">
+                    <Icon name="user-plus" /> Ajouter au groupe
                   </button>
                 </div>
               </StatusForm>
@@ -196,15 +209,18 @@ export default async function Groupe({ params }: PageProps<"/maitre/groupes/[id]
                 />
               </div>
             ) : (
-              <p className={styles.note}>
-                Ce groupe suit les règles de l&apos;école : {describeRule(inherited)}. Enregistrez ci-dessous pour lui
-                donner les siennes.
+              <p className="notice">
+                <Icon name="info" />
+                <span>
+                  Ce groupe suit les règles de l&apos;école : {describeRule(inherited)}. Enregistrez ci-dessous pour lui
+                  donner les siennes.
+                </span>
               </p>
             )}
             <StatusForm key={ruleKey(rule) + String(ownRule !== null)} action={enregistrerReglesGroupe.bind(null, group.id)}>
               <RuleFields rule={rule} />
               <div>
-                <button type="submit" className={styles.primary}>
+                <button type="submit" className="btn btn-primary">
                   Enregistrer
                 </button>
               </div>
@@ -221,17 +237,17 @@ export default async function Groupe({ params }: PageProps<"/maitre/groupes/[id]
             </h2>
             <StatusForm key={group.name + (group.slotLabel ?? "")} action={renommerGroupe.bind(null, group.id)}>
               <div className={styles.row}>
-                <label className={styles.field}>
+                <label className="field">
                   Nom
-                  <input className={styles.input} name="nom" required maxLength={60} defaultValue={group.name} />
+                  <input className="input" name="nom" required maxLength={60} defaultValue={group.name} />
                 </label>
-                <label className={styles.field}>
+                <label className="field">
                   Créneau
-                  <input className={styles.input} name="creneau" maxLength={60} defaultValue={group.slotLabel ?? ""} />
+                  <input className="input" name="creneau" maxLength={60} defaultValue={group.slotLabel ?? ""} />
                 </label>
               </div>
               <div>
-                <button type="submit" className={styles.secondary}>
+                <button type="submit" className="btn btn-outline">
                   Enregistrer
                 </button>
               </div>
@@ -240,6 +256,8 @@ export default async function Groupe({ params }: PageProps<"/maitre/groupes/[id]
               <ActionButton
                 action={supprimerGroupe.bind(null, group.id)}
                 label="Supprimer le groupe"
+                variant="danger"
+                icon="trash"
                 confirm={{ question: "Supprimer le groupe et ses règles ?", yes: "Supprimer" }}
               />
             </div>

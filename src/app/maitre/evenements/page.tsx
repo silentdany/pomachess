@@ -8,6 +8,8 @@ import { listEvents } from "@/lib/events";
 import { CLOCKS } from "@/lib/rules";
 import { readClub, requireStaff } from "@/lib/staff";
 
+import { Icon } from "@/components/icon";
+
 import { EntrerMaitre } from "../entrer-maitre";
 import styles from "../maitre.module.css";
 import { StatusForm } from "../ui";
@@ -83,15 +85,17 @@ export default async function Evenements() {
               {events.map((e) => (
                 <li key={e.id}>
                   <Link href={`/maitre/evenements/${e.id}`} className={styles.groupLink}>
-                    <span>
+                    <span className={styles.eventIcon}>
+                      <Icon name={e.kind === "round" ? "shuffle" : "trophy"} />
+                    </span>
+                    <span className={styles.grow}>
                       <span className={styles.groupName}>{e.name}</span>
-                      <br />
                       <span className={styles.small}>
                         {e.kind === "round" ? "Ronde" : "Tournoi suisse"} · {e.clockMinutes} min ·{" "}
                         {dateFormat.format(e.startsAt ?? e.createdAt)}
                       </span>
                     </span>
-                    <span className={e.status === "running" ? `${styles.pill} ${styles.pillActive}` : styles.pill}>
+                    <span className={e.status === "running" ? "pill pill-accent" : "pill"}>
                       {STATUS_LABEL[e.status]}
                     </span>
                   </Link>
@@ -104,7 +108,7 @@ export default async function Evenements() {
         <div className={styles.narrow}>
           <section aria-labelledby="ronde" className={styles.card}>
             <h2 id="ronde" className={styles.cardTitle}>
-              Nouvelle ronde
+              <Icon name="shuffle" /> Nouvelle ronde
             </h2>
             <p className={styles.small}>
               L&apos;appli tire les paires au hasard. Chaque élève voit son adversaire sur « Ma classe » ; les Blancs
@@ -114,28 +118,28 @@ export default async function Evenements() {
               <p className={styles.muted}>Une ronde est en cours. Terminez-la avant d&apos;en lancer une autre.</p>
             ) : (
               <StatusForm action={creerRonde}>
-                <label className={styles.field}>
+                <label className="field">
                   Nom (facultatif)
-                  <input className={styles.input} name="nom" maxLength={60} placeholder="Ronde du club" />
+                  <input className="input" name="nom" maxLength={60} placeholder="Ronde du club" />
                 </label>
                 <ClockField />
                 {[...groups].map(([id, g]) =>
                   g.students.length === 0 ? null : (
                     <fieldset key={id} className={styles.fieldset}>
                       <legend className={styles.legend}>{g.name}</legend>
-                      <div className={styles.checkGrid}>
+                      <div className={styles.choices}>
                         {g.students.map((s) => (
-                          <label key={s} className={styles.check}>
+                          <label key={s} className="choice">
                             <input type="checkbox" name="joueurs" value={s} defaultChecked />
-                            {names.get(s) ?? s}
+                            <span>{names.get(s) ?? s}</span>
                           </label>
                         ))}
                       </div>
                     </fieldset>
                   ),
                 )}
-                <button type="submit" className={styles.primary}>
-                  Apparier et lancer
+                <button type="submit" className="btn btn-primary">
+                  <Icon name="play" /> Apparier et lancer
                 </button>
               </StatusForm>
             )}
@@ -143,37 +147,37 @@ export default async function Evenements() {
 
           <section aria-labelledby="suisse" className={styles.card}>
             <h2 id="suisse" className={styles.cardTitle}>
-              Nouveau tournoi suisse
+              <Icon name="trophy" /> Nouveau tournoi suisse
             </h2>
             <p className={styles.small}>
               Créé sur Lichess dans le club, sans chat et non classé. Seuls les élèves des groupes choisis peuvent
               s&apos;inscrire, depuis « Ma classe ».
             </p>
             <StatusForm action={creerSuisse}>
-              <label className={styles.field}>
+              <label className="field">
                 Nom
-                <input className={styles.input} name="nom" required minLength={2} maxLength={30} placeholder="Tournoi de Noël" />
+                <input className="input" name="nom" required minLength={2} maxLength={30} placeholder="Tournoi de Noël" />
               </label>
               <fieldset className={styles.fieldset}>
                 <legend className={styles.legend}>Groupes</legend>
-                <div className={styles.checkGrid}>
+                <div className={styles.choices}>
                   {[...groups].map(([id, g]) => (
-                    <label key={id} className={styles.check}>
+                    <label key={id} className="choice">
                       <input type="checkbox" name="groupes" value={id} />
-                      {g.name}
+                      <span>{g.name}</span>
                     </label>
                   ))}
                 </div>
               </fieldset>
               <ClockField />
               <div className={styles.row}>
-                <label className={styles.field}>
+                <label className="field">
                   Rondes
-                  <input className={styles.input} name="rondes" type="number" min={3} max={15} defaultValue={4} required />
+                  <input className="input" name="rondes" type="number" min={3} max={15} defaultValue={4} required />
                 </label>
-                <label className={styles.field}>
+                <label className="field">
                   Pause entre les rondes
-                  <select className={styles.input} name="pause" defaultValue={120}>
+                  <select className="input" name="pause" defaultValue={120}>
                     {ROUND_INTERVALS.map((r) => (
                       <option key={r.value} value={r.value}>
                         {r.label}
@@ -183,17 +187,17 @@ export default async function Evenements() {
                 </label>
               </div>
               <div className={styles.row}>
-                <label className={styles.field}>
+                <label className="field">
                   Jour
-                  <input className={styles.input} name="date" type="date" defaultValue={soon.date} required />
+                  <input className="input" name="date" type="date" defaultValue={soon.date} required />
                 </label>
-                <label className={styles.field}>
+                <label className="field">
                   Heure de début
-                  <input className={styles.input} name="heure" type="time" defaultValue={soon.time} required />
+                  <input className="input" name="heure" type="time" defaultValue={soon.time} required />
                 </label>
               </div>
-              <button type="submit" className={styles.primary}>
-                Créer le tournoi
+              <button type="submit" className="btn btn-primary">
+                <Icon name="trophy" /> Créer le tournoi
               </button>
             </StatusForm>
           </section>
@@ -212,11 +216,11 @@ function ClockField() {
   return (
     <fieldset className={styles.fieldset}>
       <legend className={styles.legend}>Cadence</legend>
-      <div className={styles.checkGrid}>
+      <div className={styles.choices}>
         {CLOCKS.map((c) => (
-          <label key={c} className={styles.check}>
+          <label key={c} className="choice">
             <input type="radio" name="cadence" value={c} defaultChecked={c === 10} required />
-            {c} min
+            <span>{c} min</span>
           </label>
         ))}
       </div>

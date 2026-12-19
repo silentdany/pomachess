@@ -11,6 +11,8 @@ import type { Key } from "chessground/types";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { Avatar } from "@/components/avatar";
+import { Icon, type IconName } from "@/components/icon";
 import { frenchSan, legalDests, needsPromotion, replay, squareIsLight } from "@/lib/chess-position";
 import { type Color, type GameEvent, readNdjson } from "@/lib/live";
 
@@ -89,6 +91,7 @@ export function Plateau({ gameId }: { gameId: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [promo, setPromo] = useState<{ from: Square; to: Square } | null>(null);
   const [confirmResign, setConfirmResign] = useState(false);
+  const [resultOpen, setResultOpen] = useState(true);
   const [now, setNow] = useState(() => Date.now());
 
   const stateRef = useRef<State | null>(null);
@@ -256,146 +259,192 @@ export function Plateau({ gameId }: { gameId: string }) {
   if (forbidden) {
     return (
       <div className={styles.center}>
-        <p className={styles.note}>Cette partie ne se joue pas ici.</p>
-        <Link className={styles.secondary} href="/classe">
-          Retour à ma classe
-        </Link>
+        <div className={`card ${styles.forbidden}`}>
+          <Icon name="info" size={32} />
+          <p>Cette partie ne se joue pas ici.</p>
+          <Link className="btn btn-primary" href="/classe">
+            <Icon name="arrow-left" /> Retour à ma classe
+          </Link>
+        </div>
       </div>
     );
   }
 
   const result = state && info && opponent && !playing ? resultText(state, info.color, opponent.name) : null;
+  const me = info ? (info.color === "white" ? info.white : info.black) : null;
+  const endActions = result && (
+    <div className={styles.endActions}>
+      {opponent && (
+        <Link className="btn btn-accent btn-lg btn-block" href={`/classe?defier=${encodeURIComponent(opponent.id)}`}>
+          <Icon name="play" /> Rejouer
+        </Link>
+      )}
+      {result.kind !== "annulee" && (state?.moves.length ?? 0) > 0 && (
+        <Link className="btn btn-soft btn-block" href={`/mes-parties/${gameId}`}>
+          <Icon name="history" /> Revoir la partie
+        </Link>
+      )}
+      <Link className="btn btn-ghost btn-block" href="/classe">
+        Ma classe
+      </Link>
+    </div>
+  );
 
   return (
     <div className={styles.layout}>
+      <Link href="/classe" className={`btn btn-ghost ${styles.back}`}>
+        <Icon name="arrow-left" /> Ma classe
+      </Link>
+
       <div className={styles.boardColumn}>
         {info && opponent && opponentColor && (
-          <PlayerBar name={opponent.name} clock={info.clock ? clockOf(opponentColor) : null} active={playing && turn === opponentColor} />
+          <PlayerBar
+            id={opponent.id}
+            name={opponent.name}
+            color={opponentColor}
+            clock={info.clock ? clockOf(opponentColor) : null}
+            active={playing && turn === opponentColor}
+          />
         )}
         <div className={styles.boardWrap}>
           <div ref={boardEl} className={`pomaboard ${styles.board}`} />
           {promo && (
             <div className={styles.promo} role="dialog" aria-label="Choisis ta pièce">
-              {PROMOTIONS.map((p) => (
-                <button
-                  key={p.role}
-                  type="button"
-                  className={styles.promoButton}
-                  onClick={() => {
-                    const { from, to } = promo;
-                    setPromo(null);
-                    void play(`${from}${to}${p.role}`);
-                  }}
-                >
-                  <span aria-hidden className={styles.promoIcon}>
-                    {p.icon}
-                  </span>
-                  {p.label}
-                </button>
-              ))}
-              <button type="button" className={styles.link} onClick={() => setPromo(null)}>
+              <p className={styles.promoTitle}>Choisis ta pièce</p>
+              <div className={styles.promoGrid}>
+                {PROMOTIONS.map((p) => (
+                  <button
+                    key={p.role}
+                    type="button"
+                    className={styles.promoButton}
+                    onClick={() => {
+                      const { from, to } = promo;
+                      setPromo(null);
+                      void play(`${from}${to}${p.role}`);
+                    }}
+                  >
+                    <span aria-hidden className={styles.promoIcon}>
+                      {p.icon}
+                    </span>
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="btn btn-ghost" onClick={() => setPromo(null)}>
                 Retour
               </button>
             </div>
           )}
         </div>
-        {info && (
-          <PlayerBar name="Toi" clock={info.clock ? clockOf(info.color) : null} active={playing && turn === info.color} />
+        {info && me && (
+          <PlayerBar
+            id={me.id}
+            name="Toi"
+            color={info.color}
+            clock={info.clock ? clockOf(info.color) : null}
+            active={playing && turn === info.color}
+          />
         )}
       </div>
 
       <aside className={styles.side}>
-        {!info && !lost && <p className={styles.note}>Chargement de la partie…</p>}
-        {lost && playing && <p className={styles.note}>Connexion perdue. On reconnecte…</p>}
+        {!info && !lost && (
+          <p className="notice">
+            <span className="spinner" /> Chargement de la partie…
+          </p>
+        )}
+        {lost && playing && (
+          <p className="notice notice-accent">
+            <span className="spinner" /> Connexion perdue. On reconnecte…
+          </p>
+        )}
 
         {result ? (
-          <div className={`${styles.result} ${styles[result.kind]}`} role="status">
-            {result.kind === "gagnee" && <Party />}
-            <p className={styles.resultIcon} aria-hidden>
-              {result.kind === "gagnee" ? "🏆" : result.kind === "perdue" ? "🌱" : result.kind === "nulle" ? "🤝" : "↩"}
-            </p>
-            <h1 className={styles.resultTitle}>{result.title}</h1>
-            {result.detail && <p>{result.detail.trim()}</p>}
-            <div className={styles.endActions}>
-              {opponent && (
-                <Link className={styles.primary} href={`/classe?defier=${encodeURIComponent(opponent.id)}`}>
-                  Rejouer
-                </Link>
-              )}
-              {result.kind !== "annulee" && (state?.moves.length ?? 0) > 0 && (
-                <Link className={styles.secondary} href={`/mes-parties/${gameId}`}>
-                  Revoir la partie
-                </Link>
-              )}
-              <Link className={styles.secondary} href="/classe">
-                Ma classe
-              </Link>
+          <div className={`card ${styles.resultSmall}`} role="status">
+            <ResultBadge kind={result.kind} size={48} />
+            <div>
+              <h1 className={styles.resultSmallTitle}>{result.title}</h1>
+              {result.detail && <p className="small">{result.detail.trim()}</p>}
             </div>
+            {endActions}
           </div>
         ) : (
           info &&
           opponent && (
             <>
-              <p className={styles.turn} aria-live="polite">
+              <div className={`${styles.turn} ${myTurn ? styles.turnMine : ""}`} aria-live="polite">
+                <span className={styles.turnDot} aria-hidden />
                 {myTurn ? "À toi de jouer !" : `À ${opponent.name} de jouer`}
-              </p>
-              <p className={styles.lastMove}>
-                {position?.lastSan ? (
-                  <>
-                    Dernier coup : <strong>{frenchSan(position.lastSan)}</strong>
-                  </>
-                ) : (
-                  "Aucun coup joué."
-                )}
-              </p>
+              </div>
+
+              <div className={`card ${styles.lastMove}`}>
+                <span className="eyebrow">Dernier coup</span>
+                <span className={styles.lastMoveValue}>
+                  {position?.lastSan ? frenchSan(position.lastSan) : "Aucun coup joué."}
+                </span>
+              </div>
 
               {state?.drawOffer === opponentColor && (
-                <div className={styles.offer} role="alert">
-                  <p>{opponent.name} propose la nulle.</p>
+                <div className={`card ${styles.offer}`} role="alert">
+                  <p>
+                    <Icon name="handshake" /> <strong>{opponent.name}</strong> propose la nulle.
+                  </p>
                   <div className={styles.row}>
-                    <button className={styles.primary} type="button" onClick={() => act(() => nulle(gameId, "yes"))}>
-                      Accepter
+                    <button className="btn btn-primary" type="button" onClick={() => act(() => nulle(gameId, "yes"))}>
+                      <Icon name="check" /> Accepter
                     </button>
-                    <button className={styles.secondary} type="button" onClick={() => act(() => nulle(gameId, "no"))}>
+                    <button className="btn btn-outline" type="button" onClick={() => act(() => nulle(gameId, "no"))}>
                       Non
                     </button>
                   </div>
                 </div>
               )}
-              {state?.drawOffer === info.color && <p className={styles.note}>Nulle proposée. On attend…</p>}
+              {state?.drawOffer === info.color && (
+                <p className="notice">
+                  <span className="spinner" /> Nulle proposée. On attend…
+                </p>
+              )}
 
               {gone && (
-                <div className={styles.offer} role="status">
-                  <p>{opponent.name} a quitté la partie.</p>
+                <div className={`card ${styles.offer}`} role="status">
+                  <p>
+                    <strong>{opponent.name}</strong> a quitté la partie.
+                  </p>
                   {claimIn !== null &&
                     (claimIn > 0 ? (
                       <p>Tu pourras gagner dans {claimIn} s s&apos;il ne revient pas.</p>
                     ) : (
-                      <button className={styles.primary} type="button" onClick={() => act(() => reclamerVictoire(gameId))}>
-                        Gagner la partie
+                      <button
+                        className="btn btn-accent btn-lg"
+                        type="button"
+                        onClick={() => act(() => reclamerVictoire(gameId))}
+                      >
+                        <Icon name="trophy" /> Gagner la partie
                       </button>
                     ))}
                 </div>
               )}
 
               {notice && (
-                <p className={styles.note} role="alert">
-                  {notice}
+                <p className="notice notice-accent" role="alert">
+                  <Icon name="info" />
+                  <span>{notice}</span>
                 </p>
               )}
 
-              <div className={styles.row}>
+              <div className={styles.actions}>
                 {!canAbort && (
                   <button
-                    className={styles.secondary}
+                    className="btn btn-outline"
                     type="button"
                     disabled={state?.drawOffer === info.color}
                     onClick={() => act(() => nulle(gameId, "yes"))}
                   >
-                    Proposer nulle
+                    <Icon name="handshake" /> Proposer nulle
                   </button>
                 )}
-                <button className={styles.secondary} type="button" onClick={() => setConfirmResign(true)}>
+                <button className="btn btn-outline" type="button" onClick={() => setConfirmResign(true)}>
+                  <Icon name={canAbort ? "undo" : "flag"} />
                   {canAbort ? "Annuler la partie" : "Abandonner"}
                 </button>
               </div>
@@ -405,14 +454,45 @@ export function Plateau({ gameId }: { gameId: string }) {
         )}
       </aside>
 
+      {result && resultOpen && (
+        <div
+          className="scrim"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="resultat-titre"
+          onClick={(e) => e.target === e.currentTarget && setResultOpen(false)}
+        >
+          <div className={`dialog ${styles.result} ${styles[result.kind]}`}>
+            {result.kind === "gagnee" && <Party />}
+            <ResultBadge kind={result.kind} size={96} />
+            <h2 id="resultat-titre" className={styles.resultTitle}>
+              {result.title}
+            </h2>
+            {result.detail && <p className={styles.resultDetail}>{result.detail.trim()}</p>}
+            {endActions}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setResultOpen(false)}>
+              Voir le plateau
+            </button>
+          </div>
+        </div>
+      )}
+
       {confirmResign && (
-        <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="confirm-titre">
-          <div className={styles.dialog}>
-            <h2 id="confirm-titre">{canAbort ? "Annuler la partie ?" : "Abandonner la partie ?"}</h2>
-            {!canAbort && <p>Tu perdras cette partie.</p>}
-            <div className={styles.row}>
+        <div className="scrim scrim-sheet" role="dialog" aria-modal="true" aria-labelledby="confirm-titre">
+          <div className="dialog">
+            <span className={styles.confirmIcon}>
+              <Icon name={canAbort ? "undo" : "flag"} size={28} />
+            </span>
+            <h2 id="confirm-titre" className="dialog-title">
+              {canAbort ? "Annuler la partie ?" : "Abandonner la partie ?"}
+            </h2>
+            {!canAbort && <p className="muted">Tu perdras cette partie.</p>}
+            <div className="dialog-actions">
+              <button className="btn btn-primary btn-lg btn-block" type="button" autoFocus onClick={() => setConfirmResign(false)}>
+                Non, je continue
+              </button>
               <button
-                className={styles.danger}
+                className="btn btn-danger-soft btn-block"
                 type="button"
                 onClick={() => {
                   setConfirmResign(false);
@@ -420,9 +500,6 @@ export function Plateau({ gameId }: { gameId: string }) {
                 }}
               >
                 Oui
-              </button>
-              <button className={styles.secondary} type="button" autoFocus onClick={() => setConfirmResign(false)}>
-                Non, je continue
               </button>
             </div>
           </div>
@@ -432,12 +509,50 @@ export function Plateau({ gameId }: { gameId: string }) {
   );
 }
 
-function PlayerBar({ name, clock, active }: { name: string; clock: number | null; active: boolean }) {
+const BADGES: Record<Result["kind"], IconName> = {
+  gagnee: "trophy",
+  perdue: "sprout",
+  nulle: "handshake",
+  annulee: "undo",
+};
+
+function ResultBadge({ kind, size }: { kind: Result["kind"]; size: number }) {
+  return (
+    <span className={`${styles.badge} ${styles[`badge-${kind}`]}`} style={{ width: size, height: size }}>
+      <Icon name={BADGES[kind]} size={Math.round(size * 0.5)} />
+    </span>
+  );
+}
+
+function PlayerBar({
+  id,
+  name,
+  color,
+  clock,
+  active,
+}: {
+  id: string;
+  name: string;
+  color: Color;
+  clock: number | null;
+  active: boolean;
+}) {
+  const low = clock !== null && clock < 30_000;
   return (
     <div className={styles.player}>
-      <span className={styles.playerName}>{name}</span>
+      <Avatar id={id} name={name === "Toi" ? id : name} size={40} />
+      <span className={styles.playerName}>
+        {name}
+        <span className={styles.playerColor}>
+          <span className={`${styles.colorDot} ${styles[color]}`} aria-hidden />
+          {color === "white" ? "Blancs" : "Noirs"}
+        </span>
+      </span>
       {clock !== null && (
-        <span className={`${styles.clock} ${active ? styles.clockActive : ""}`} aria-label={`Pendule de ${name}`}>
+        <span
+          className={`${styles.clock} ${active ? styles.clockActive : ""} ${active && low ? styles.clockLow : ""}`}
+          aria-label={`Pendule de ${name}`}
+        >
           {formatClock(clock)}
         </span>
       )}

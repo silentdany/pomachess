@@ -9,6 +9,7 @@ import type { Api } from "chessground/api";
 import type { Key } from "chessground/types";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { Icon } from "@/components/icon";
 import { frenchSan, replaySan, squareIsLight } from "@/lib/chess-position";
 
 import styles from "../mes-parties.module.css";
@@ -81,12 +82,20 @@ export function Revue({
   return (
     <div className={styles.review}>
       <div className={styles.boardColumn}>
-        <p className={styles.player}>{top}</p>
-        <div ref={boardEl} className={`pomaboard ${styles.board}`} />
-        <p className={styles.player}>{bottom}</p>
+        <p className={styles.player}>
+          <span className={`${styles.colorDot} ${color === "white" ? styles.black : styles.white}`} aria-hidden />
+          {top}
+        </p>
+        <div className={styles.boardFrame}>
+          <div ref={boardEl} className={`pomaboard ${styles.board}`} />
+        </div>
+        <p className={styles.player}>
+          <span className={`${styles.colorDot} ${color === "white" ? styles.white : styles.black}`} aria-hidden />
+          {bottom}
+        </p>
       </div>
 
-      <aside className={styles.side}>
+      <aside className={`card ${styles.side}`}>
         <p className={styles.position} aria-live="polite">
           {ply === 0
             ? "Position de départ"
@@ -94,23 +103,25 @@ export function Revue({
         </p>
         <div className={styles.controls} role="group" aria-label="Avancer ou reculer">
           <button type="button" onClick={() => setPly(0)} disabled={ply === 0} aria-label="Début">
-            ⏮
+            <Icon name="first" size={22} />
           </button>
           <button type="button" onClick={() => setPly((p) => Math.max(0, p - 1))} disabled={ply === 0} aria-label="Coup précédent">
-            ◀
+            <Icon name="chevron-left" size={26} />
           </button>
           <button
             type="button"
+            className={styles.next}
             onClick={() => setPly((p) => Math.min(last, p + 1))}
             disabled={ply === last}
             aria-label="Coup suivant"
           >
-            ▶
+            <Icon name="chevron-right" size={26} />
           </button>
           <button type="button" onClick={() => setPly(last)} disabled={ply === last} aria-label="Fin">
-            ⏭
+            <Icon name="last" size={22} />
           </button>
         </div>
+        <p className={styles.keys}>Astuce : les flèches du clavier marchent aussi.</p>
         <ol className={styles.moves}>
           {pairs.map((p) => (
             <li key={p.n}>

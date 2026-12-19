@@ -117,6 +117,7 @@ Les règles sont appliquées dans notre appli : liste des copains visibles, bout
 - Cibles tactiles de 44 px minimum. Boutons principaux de 46 à 56 px.
 - Contraste texte 4.5:1 minimum.
 - Respecter `prefers-reduced-motion` pour les animations de fin de partie.
+- Système de design : jetons et classes communes (`.btn`, `.card`, `.pill`, `.notice`, `.choice`, `.switch`, `.dialog`) dans `src/app/globals.css`, icônes SVG dans `src/components/icon.tsx`, pastille de pseudo dans `src/components/avatar.tsx`. Côté élève, `EleveShell` donne l'en-tête et la barre d'onglets du téléphone.
 
 ## Ton et textes
 

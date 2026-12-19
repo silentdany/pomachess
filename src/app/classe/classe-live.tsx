@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
+import { Avatar } from "@/components/avatar";
+import { Icon } from "@/components/icon";
 import { type ChallengeStreamEvent, type LiveEvent, readNdjson } from "@/lib/live";
 
 import { useLiveEvents } from "../use-live-events";
@@ -186,32 +188,42 @@ export function ClasseLive({
   }
 
   const challengeIn = incoming[0];
+  const pickedFriend = picking ? friends.find((f) => f.id === picking) : undefined;
+
+  // Les copains disponibles d'abord, puis ceux en partie, puis les autres.
+  const rank = (id: string) => {
+    const s = statuses[id];
+    return !s ? 3 : s.online && !s.playing ? 0 : s.playing ? 1 : 2;
+  };
+  const ordered = [...friends].sort((a, b) => rank(a.id) - rank(b.id) || nameOf(a.id).localeCompare(nameOf(b.id), "fr"));
 
   return (
     <>
       {challengeIn && (
-        <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="defi-titre">
-          <div className={styles.dialog}>
-            <div className={styles.dialogIcon} aria-hidden>
-              ♞
+        <div className="scrim" role="dialog" aria-modal="true" aria-labelledby="defi-titre">
+          <div className={`dialog ${styles.incoming}`}>
+            <div className={styles.incomingAvatar}>
+              <Avatar id={challengeIn.de.id} name={challengeIn.de.name} size={88} />
             </div>
-            {challengeIn.ronde && <p className={styles.dialogKind}>Ta partie de la ronde</p>}
-            <h2 id="defi-titre" className={styles.dialogTitle}>
+            {challengeIn.ronde && <p className="pill pill-green">Ta partie de la ronde</p>}
+            <h2 id="defi-titre" className="dialog-title">
               {challengeIn.de.name} veut jouer !
             </h2>
-            <p className={styles.dialogClock}>{challengeIn.minutes} min</p>
-            <div className={styles.dialogActions}>
+            <p className="pill pill-accent">
+              <Icon name="clock" size={14} /> {challengeIn.minutes} min
+            </p>
+            <div className="dialog-actions">
               <button
-                className={styles.yes}
+                className="btn btn-accent btn-lg btn-block"
                 type="button"
                 disabled={busy}
                 autoFocus
                 onClick={() => answer(challengeIn, true)}
               >
-                Oui
+                <Icon name="check" /> Oui
               </button>
               <button
-                className={styles.secondary}
+                className="btn btn-ghost btn-block"
                 type="button"
                 disabled={busy}
                 onClick={() => answer(challengeIn, false)}
@@ -223,20 +235,59 @@ export function ClasseLive({
         </div>
       )}
 
+      {pickedFriend && !outgoing && (
+        <div
+          className="scrim scrim-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="temps-titre"
+          onClick={(e) => e.target === e.currentTarget && setPicking(null)}
+        >
+          <div className="dialog">
+            <Avatar id={pickedFriend.id} name={nameOf(pickedFriend.id)} size={64} />
+            <h2 id="temps-titre" className="dialog-title">
+              Défier {nameOf(pickedFriend.id)}
+            </h2>
+            <p className="muted">Combien de temps pour chacun ?</p>
+            <div className={styles.clocks} role="group" aria-label="Choisis le temps">
+              {pickedFriend.clocks.map((m) => (
+                <button key={m} className={styles.clock} type="button" onClick={() => challenge(pickedFriend.id, m)}>
+                  <Icon name="clock" size={22} />
+                  <span className={styles.clockValue}>{m}</span>
+                  <span className={styles.clockUnit}>min</span>
+                </button>
+              ))}
+            </div>
+            <button className="btn btn-ghost btn-block" type="button" onClick={() => setPicking(null)}>
+              Annuler
+            </button>
+          </div>
+        </div>
+      )}
+
       {outgoing && (
-        <div className={styles.waiting} role="status">
-          <span>
-            Défi envoyé à <strong>{nameOf(outgoing.to)}</strong> ({outgoing.minutes} min). On attend…
-          </span>
-          <button className={styles.secondary} type="button" onClick={cancel}>
-            Annuler
-          </button>
+        <div className="scrim scrim-sheet" role="dialog" aria-modal="true" aria-labelledby="attente-titre">
+          <div className="dialog">
+            <div className={styles.waitingAvatar}>
+              <Avatar id={outgoing.to} name={nameOf(outgoing.to)} size={72} />
+            </div>
+            <h2 id="attente-titre" className="dialog-title" role="status">
+              On attend {nameOf(outgoing.to)}…
+            </h2>
+            <p className="muted">
+              Défi envoyé · {outgoing.minutes} min. Dès que {nameOf(outgoing.to)} dit oui, la partie commence.
+            </p>
+            <button className="btn btn-outline btn-block" type="button" onClick={cancel}>
+              Annuler le défi
+            </button>
+          </div>
         </div>
       )}
 
       {notice && (
-        <p className={styles.note} role="alert">
-          {notice}
+        <p className="notice notice-accent" role="alert">
+          <Icon name="info" />
+          <span>{notice}</span>
         </p>
       )}
 
@@ -254,63 +305,64 @@ export function ClasseLive({
       ))}
 
       {!canPlayNow && (
-        <div className={styles.note} role="status">
-          <p>
-            <strong>Ce n&apos;est pas l&apos;heure de jouer.</strong>
-          </p>
-          {windows.length > 0 && <p>Tu peux jouer {windows.join(" ou ")}.</p>}
+        <div className="notice notice-accent" role="status">
+          <Icon name="moon" />
+          <div>
+            <p>
+              <strong>Ce n&apos;est pas l&apos;heure de jouer.</strong>
+            </p>
+            {windows.length > 0 && <p>Tu peux jouer {windows.join(" ou ")}.</p>}
+          </div>
         </div>
       )}
 
-      <section aria-labelledby="copains">
-        <h2 id="copains" className={styles.subtitle}>
-          Mes copains
-          {!live && <span className={styles.offline}> · connexion…</span>}
-        </h2>
+      <section aria-labelledby="copains" className={styles.friends}>
+        <div className={styles.sectionHead}>
+          <h2 id="copains" className={styles.subtitle}>
+            Mes copains
+          </h2>
+          {!live && (
+            <span className="pill">
+              <span className="spinner" style={{ width: 12, height: 12, borderWidth: 2 }} /> connexion…
+            </span>
+          )}
+        </div>
         {friends.length === 0 ? (
-          <p className={styles.note}>Pas encore de copains. Ton maître va t&apos;ajouter à un groupe.</p>
+          <div className={`card ${styles.empty}`}>
+            <Icon name="users" size={32} />
+            <p>Pas encore de copains. Ton maître va t&apos;ajouter à un groupe.</p>
+          </div>
         ) : (
           <ul className={styles.grid}>
-            {friends.map(({ id, clocks, available }) => {
+            {ordered.map(({ id, clocks, available }) => {
               const s = statuses[id];
               const state = !s ? "inconnu" : s.playing ? "partie" : s.online ? "en-ligne" : "hors-ligne";
               const allowed = canPlayNow && available && clocks.length > 0;
               const canChallenge = allowed && state === "en-ligne" && !outgoing && live;
               return (
-                <li key={id} className={styles.friend}>
-                  <div className={styles.friendHead}>
-                    <span className={styles.avatar} aria-hidden>
-                      {nameOf(id).charAt(0).toUpperCase()}
-                    </span>
-                    <div>
-                      <div className={styles.name}>{nameOf(id)}</div>
-                      <StatusLabel state={state} />
-                      {canPlayNow && !allowed && <div className={styles.offline}>Pas maintenant</div>}
-                    </div>
+                <li key={id} className={`${styles.friend} ${state === "en-ligne" && allowed ? styles.friendReady : ""}`}>
+                  <div className={styles.friendAvatar}>
+                    <Avatar id={id} name={nameOf(id)} size={56} />
+                    {state === "en-ligne" && <span className={styles.onlineDot} aria-hidden />}
                   </div>
-                  {picking === id ? (
-                    <div className={styles.clocks} role="group" aria-label="Choisis le temps">
-                      {clocks.map((m) => (
-                        <button key={m} className={styles.clock} type="button" onClick={() => challenge(id, m)}>
-                          {m} min
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <button
-                      className={styles.challenge}
-                      type="button"
-                      disabled={!canChallenge}
-                      onClick={() => setPicking(id)}
-                    >
-                      Défier
-                    </button>
-                  )}
+                  <div className={styles.name}>{nameOf(id)}</div>
+                  <StatusLabel state={state} />
+                  {canPlayNow && !allowed && <div className={styles.notNow}>Pas maintenant</div>}
+                  <button
+                    className={`btn ${canChallenge ? "btn-primary" : "btn-soft"} btn-block ${styles.challenge}`}
+                    type="button"
+                    disabled={!canChallenge}
+                    onClick={() => setPicking(id)}
+                  >
+                    <Icon name="play" size={18} />
+                    Défier
+                  </button>
                 </li>
               );
             })}
           </ul>
         )}
+        <p className={styles.quiet}>Pas de messages ici : on joue, c&apos;est tout.</p>
       </section>
     </>
   );
@@ -331,8 +383,8 @@ function RoundBanner({ round, canSend, onPlay }: { round: RoundCard; canSend: bo
       </>
     );
     action = (
-      <Link className={styles.play} href={`/partie/${gameId}`}>
-        Reprendre
+      <Link className="btn btn-accent btn-lg" href={`/partie/${gameId}`}>
+        <Icon name="play" /> Reprendre
       </Link>
     );
   } else {
@@ -345,14 +397,17 @@ function RoundBanner({ round, canSend, onPlay }: { round: RoundCard; canSend: bo
     );
     if (color === "white") {
       action = (
-        <button className={styles.play} type="button" disabled={!canSend} onClick={onPlay}>
-          Jouer
+        <button className="btn btn-accent btn-lg" type="button" disabled={!canSend} onClick={onPlay}>
+          <Icon name="play" /> Jouer
         </button>
       );
     }
   }
   return (
     <section className={styles.event} aria-label="Ronde">
+      <span className={styles.eventIcon}>
+        <Icon name="shuffle" size={24} />
+      </span>
       <div className={styles.eventText}>
         <span className={styles.eventKind}>Ronde</span>
         <span>{text}</span>
@@ -375,25 +430,31 @@ function SwissBanner({ swiss }: { swiss: SwissCard }) {
     });
   return (
     <section className={styles.event} aria-label="Tournoi">
+      <span className={styles.eventIcon}>
+        <Icon name="trophy" size={24} />
+      </span>
       <div className={styles.eventText}>
         <span className={styles.eventKind}>Tournoi</span>
         <span>
           <strong>{swiss.name}</strong> · {swiss.minutes} min · {swiss.when}
         </span>
-        {joined && <span>Tu participes. Garde cette page ouverte : tes parties démarrent toutes seules.</span>}
+        {joined && (
+          <span className={styles.joined}>
+            <Icon name="check" size={16} /> Tu participes. Garde cette page ouverte : tes parties démarrent toutes
+            seules.
+          </span>
+        )}
         {message && <span role="alert">{message}</span>}
       </div>
-      <div className={styles.eventActions}>
-        {joined ? (
-          <button className={styles.secondary} type="button" disabled={pending} onClick={() => run(false)}>
-            Je m&apos;arrête
-          </button>
-        ) : (
-          <button className={styles.play} type="button" disabled={pending} onClick={() => run(true)}>
-            Participer
-          </button>
-        )}
-      </div>
+      {joined ? (
+        <button className="btn btn-outline" type="button" disabled={pending} onClick={() => run(false)}>
+          Je m&apos;arrête
+        </button>
+      ) : (
+        <button className="btn btn-accent btn-lg" type="button" disabled={pending} onClick={() => run(true)}>
+          Participer
+        </button>
+      )}
     </section>
   );
 }

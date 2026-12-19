@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { signOut } from "@/app/auth/actions";
+import { Icon } from "@/components/icon";
 
 import styles from "./maitre.module.css";
 import { MaitreNav } from "./ui";
@@ -11,19 +12,25 @@ export const metadata: Metadata = { title: { template: "%s · Espace maître", d
 export default function MaitreLayout({ children }: LayoutProps<"/maitre">) {
   return (
     <div className={styles.shell}>
-      <div className={styles.frame}>
-        <nav aria-label="Espace maître" className={styles.nav}>
-          <div className={styles.brand}>
+      <nav aria-label="Espace maître" className={styles.nav}>
+        <div className={styles.brand}>
+          <span className={styles.logo} aria-hidden>
+            ♞
+          </span>
+          <span className={styles.brandText}>
             <span className={styles.brandName}>Échecs en classe</span>
             <span className={styles.brandSub}>Espace maître</span>
-          </div>
-          <MaitreNav />
-          <form action={signOut} className={styles.signOut}>
-            <button type="submit">Se déconnecter</button>
-          </form>
-        </nav>
-        <main className={styles.main}>{children}</main>
-      </div>
+          </span>
+        </div>
+        <MaitreNav />
+        <form action={signOut} className={styles.signOut}>
+          <button type="submit" className="btn btn-ghost">
+            <Icon name="logout" />
+            <span className={styles.signOutLabel}>Se déconnecter</span>
+          </button>
+        </form>
+      </nav>
+      <main className={styles.main}>{children}</main>
     </div>
   );
 }

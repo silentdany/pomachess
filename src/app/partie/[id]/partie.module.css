@@ -1,109 +1,225 @@
 .main {
   min-height: 100dvh;
-  padding: 16px;
+  padding: 12px 16px 24px;
+  background:
+    radial-gradient(900px 500px at 0% 0%, #f1e6cd 0%, transparent 60%),
+    var(--bg);
 }
 
 .layout {
-  width: min(1100px, 100%);
+  width: min(1120px, 100%);
   margin: 0 auto;
   display: grid;
-  gap: 20px;
-  grid-template-columns: minmax(0, auto) minmax(260px, 340px);
+  gap: 8px 28px;
+  grid-template-columns: minmax(0, auto) minmax(280px, 340px);
+  grid-template-areas:
+    "back back"
+    "board side";
   align-items: start;
   justify-content: center;
 }
 
-@media (max-width: 860px) {
-  .layout {
-    grid-template-columns: 1fr;
-    justify-items: center;
-  }
+.back {
+  grid-area: back;
+  justify-self: start;
 }
 
 .boardColumn {
+  grid-area: board;
   display: grid;
-  gap: 8px;
+  gap: 10px;
   /* Tablette d'abord : le plateau prend la place disponible sans déborder en hauteur. */
-  width: min(92vw, calc(100dvh - 190px), 680px);
+  width: min(92vw, calc(100dvh - 240px), 680px);
 }
+
+.side {
+  grid-area: side;
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  padding-top: 58px;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "back"
+      "board"
+      "side";
+    justify-items: center;
+  }
+
+  .side {
+    max-width: 520px;
+    padding-top: 4px;
+  }
+}
+
+/* ---------- Plateau ---------- */
 
 .boardWrap {
   position: relative;
   width: 100%;
   aspect-ratio: 1;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 6px var(--card),
+    0 0 0 7px var(--border),
+    var(--shadow);
 }
 
 .board {
   width: 100%;
   height: 100%;
+  border-radius: 6px;
+  overflow: hidden;
 }
+
+/* ---------- Joueurs ---------- */
 
 .player {
   display: flex;
-  justify-content: space-between;
   align-items: center;
   gap: 12px;
-  min-height: 48px;
+  min-height: 52px;
 }
 
 .playerName {
-  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+  display: grid;
   font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
+.playerColor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.colorDot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--text-2);
+}
+
+.white {
+  background: #fff;
+}
+
+.black {
+  background: var(--text);
+  box-shadow: none;
+}
+
 .clock {
-  min-width: 96px;
-  padding: 6px 14px;
-  border-radius: 10px;
+  min-width: 104px;
+  padding: 8px 14px;
+  border-radius: 14px;
   background: var(--card);
-  border: 2px solid var(--border);
-  font-size: 24px;
+  box-shadow: var(--shadow-sm);
+  color: var(--text-2);
+  font-size: 26px;
   font-weight: 700;
+  line-height: 1.1;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
 }
 
 .clockActive {
   background: var(--accent);
-  border-color: var(--accent);
   color: var(--text);
+  box-shadow: 0 2px 0 #c98f22;
 }
 
-.side {
-  display: grid;
-  gap: 14px;
-  width: 100%;
+.clockLow {
+  background: var(--danger);
+  color: #fff;
+  box-shadow: 0 2px 0 #6e1f16;
+  animation: tick 1s ease-in-out infinite;
 }
+
+@keyframes tick {
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+/* ---------- Panneau ---------- */
 
 .turn {
-  font-size: 22px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-2);
+  font-size: 20px;
   font-weight: 700;
-  color: var(--green);
+}
+
+.turnDot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.turnMine {
+  background: var(--accent);
+  color: var(--text);
+  box-shadow: 0 3px 0 #c98f22;
+  font-size: 22px;
+}
+
+.turnMine .turnDot {
+  background: var(--text);
+  animation: blink 1.2s ease-in-out infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
 }
 
 .lastMove {
-  font-size: 18px;
+  display: grid;
+  gap: 2px;
+  padding: 14px 20px;
 }
 
-.note,
-.offer {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 14px;
+.lastMoveValue {
+  font-size: 22px;
+  font-weight: 700;
 }
 
 .offer {
   display: grid;
-  gap: 10px;
-  border: 2px solid var(--accent);
-  background: #fdf0d3;
+  gap: 12px;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
-.quiet {
-  color: var(--text-2);
-  font-size: 14px;
+.offer p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .row {
@@ -112,159 +228,182 @@
   gap: 10px;
 }
 
-.primary,
-.secondary,
-.danger {
-  display: inline-grid;
-  place-items: center;
-  min-height: 48px;
-  padding: 0 18px;
-  border-radius: 12px;
-  font: inherit;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.primary {
-  border: 0;
-  background: var(--green);
-  color: #fff;
-}
-
-.secondary {
-  border: 2px solid var(--green);
-  background: var(--card);
-  color: var(--green);
-}
-
-.danger {
-  border: 0;
-  background: #9b2c1f;
-  color: #fff;
-}
-
-.secondary:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.link {
-  min-height: 44px;
-  border: 0;
-  background: none;
-  color: var(--text-2);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.result {
+.actions {
   display: grid;
-  gap: 12px;
-  padding: 20px;
-  background: var(--card);
-  border: 3px solid var(--accent);
-  border-radius: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.quiet {
+  font-size: 13px;
+  color: var(--text-2);
   text-align: center;
 }
 
-.resultTitle {
-  color: var(--green);
-  font-size: 28px;
+.center {
+  min-height: 70dvh;
+  display: grid;
+  place-items: center;
 }
+
+.forbidden {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 32px;
+  text-align: center;
+  color: var(--text-2);
+}
+
+.forbidden p {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.confirmIcon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* ---------- Promotion ---------- */
 
 .promo {
   position: absolute;
   inset: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-content: center;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 8%;
+  background: rgba(251, 246, 236, 0.94);
+  backdrop-filter: blur(2px);
+  animation: fade-in 0.15s ease-out;
+}
+
+.promoTitle {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--green);
+}
+
+.promoGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(110px, 1fr));
   gap: 12px;
-  padding: 12%;
-  background: rgba(251, 246, 236, 0.92);
 }
 
 .promoButton {
   display: grid;
   place-items: center;
   gap: 4px;
-  min-height: 88px;
-  border: 2px solid var(--green);
-  border-radius: 14px;
+  min-height: 96px;
+  padding: 10px;
+  border: 0;
+  border-radius: 20px;
   background: var(--card);
+  box-shadow: var(--shadow);
   color: var(--text);
-  font: inherit;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
+  transition: transform 0.1s var(--ease);
+}
+
+.promoButton:hover {
+  box-shadow:
+    inset 0 0 0 2px var(--green),
+    var(--shadow);
+}
+
+.promoButton:active {
+  transform: scale(0.96);
 }
 
 .promoIcon {
-  font-family: "Noto Sans Symbols 2", "Segoe UI Symbol", serif;
-  font-size: 40px;
+  font-family: "Noto Sans Symbols 2", "Segoe UI Symbol", "Apple Symbols", serif;
+  font-size: 44px;
   line-height: 1;
 }
 
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: rgba(27, 42, 34, 0.55);
-}
+/* ---------- Fin de partie ---------- */
 
-.dialog {
-  width: min(420px, 100%);
-  display: grid;
-  gap: 14px;
-  padding: 28px 24px;
-  background: var(--card);
-  border-radius: 20px;
-  text-align: center;
-}
-
-.dialog .row {
-  justify-content: center;
-}
-
-.center {
-  min-height: 60dvh;
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 16px;
-}
-
-/* Fin de partie */
 .result {
   position: relative;
   overflow: hidden;
+  padding-top: 36px;
 }
 
-.perdue,
-.nulle,
-.annulee {
-  border-color: var(--border);
+.gagnee {
+  box-shadow:
+    0 0 0 4px var(--accent),
+    var(--shadow-lg);
 }
 
-.resultIcon {
-  font-size: 48px;
-  line-height: 1;
+.resultTitle {
+  font-size: 30px;
+  color: var(--green);
+}
+
+.resultDetail {
+  font-size: 17px;
+  color: var(--text-2);
 }
 
 .endActions {
+  width: 100%;
   display: grid;
   gap: 10px;
+  margin-top: 6px;
 }
 
-.endActions a {
-  display: inline-flex;
+.badge {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+}
+
+.badge-gagnee {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.badge-perdue {
+  background: var(--green-50);
+  color: var(--green);
+}
+
+.badge-nulle {
+  background: #e8eef6;
+  color: #2d4f7c;
+}
+
+.badge-annulee {
+  background: var(--bg-2);
+  color: var(--text-2);
+}
+
+.resultSmall {
+  display: grid;
+  grid-template-columns: auto 1fr;
   align-items: center;
-  justify-content: center;
-  text-decoration: none;
+  gap: 12px 14px;
+}
+
+.resultSmall .endActions {
+  grid-column: 1 / -1;
+}
+
+.resultSmallTitle {
+  font-size: 22px;
+  color: var(--green);
 }
 
 /* Petite fête : des pièces qui tombent, une seule fois. */
@@ -277,9 +416,10 @@
 .party span {
   position: absolute;
   top: -40px;
+  font-family: "Noto Sans Symbols 2", "Segoe UI Symbol", "Apple Symbols", serif;
   font-size: 28px;
   color: var(--accent);
-  animation: fall 2.4s ease-in 1 forwards;
+  animation: fall 2.6s ease-in 1 forwards;
   opacity: 0;
 }
 
@@ -293,7 +433,13 @@
     opacity: 1;
   }
   100% {
-    transform: translateY(420px) rotate(240deg);
+    transform: translateY(560px) rotate(240deg);
+    opacity: 0;
+  }
+}
+
+@keyframes fade-in {
+  from {
     opacity: 0;
   }
 }

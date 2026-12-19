@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { EleveShell } from "@/app/eleve-shell";
+import { Icon } from "@/components/icon";
 import { outcomeFor } from "@/lib/activity-logic";
 import { GAME_ID, getPastGame } from "@/lib/lichess";
 import { getSession } from "@/lib/session";
@@ -21,18 +23,24 @@ export default async function RevoirPartie({ params }: PageProps<"/mes-parties/[
   if (!GAME_ID.test(id)) notFound();
   const session = await getSession();
   if (!session) redirect("/");
+  const me = { id: session.id, name: session.username };
 
   let game;
   try {
     game = await getPastGame(id);
   } catch {
     return (
-      <main className={styles.page}>
-        <p className={styles.note}>Lichess ne répond pas. Réessaie dans un moment.</p>
-        <Link className={styles.back} href="/mes-parties">
-          ← Mes parties
-        </Link>
-      </main>
+      <EleveShell active="parties" me={me}>
+        <div className={styles.page}>
+          <p className="notice notice-accent">
+            <Icon name="info" />
+            <span>Lichess ne répond pas. Réessaie dans un moment.</span>
+          </p>
+          <Link className="btn btn-outline" href="/mes-parties">
+            <Icon name="arrow-left" /> Mes parties
+          </Link>
+        </div>
+      </EleveShell>
     );
   }
   // Seulement ses propres parties.
@@ -41,21 +49,23 @@ export default async function RevoirPartie({ params }: PageProps<"/mes-parties/[
   const opponent = color === "white" ? game.black : game.white;
 
   return (
-    <main className={styles.page}>
-      <header className={styles.header}>
-        <h1 className={styles.title}>
-          {TITLES[outcomeFor(game, session.id)]} contre {opponent.name}
-        </h1>
-        <Link className={styles.back} href="/mes-parties">
-          ← Mes parties
-        </Link>
-      </header>
-      <Revue
-        initialFen={game.initialFen}
-        moves={game.moves}
-        color={color}
-        names={{ white: game.white.name, black: game.black.name }}
-      />
-    </main>
+    <EleveShell active="parties" me={me}>
+      <div className={styles.page}>
+        <header className={styles.reviewHeader}>
+          <Link className="btn btn-ghost btn-icon" href="/mes-parties" aria-label="Mes parties" title="Mes parties">
+            <Icon name="arrow-left" />
+          </Link>
+          <h1 className={styles.reviewTitle}>
+            {TITLES[outcomeFor(game, session.id)]} contre {opponent.name}
+          </h1>
+        </header>
+        <Revue
+          initialFen={game.initialFen}
+          moves={game.moves}
+          color={color}
+          names={{ white: game.white.name, black: game.black.name }}
+        />
+      </div>
+    </EleveShell>
   );
 }
