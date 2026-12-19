@@ -3,7 +3,12 @@ import "server-only";
 // Client Lichess. Règles : une seule requête à la fois par token, User-Agent
 // obligatoire, attendre une minute après un 429, et ne jamais journaliser un token.
 
-export const LICHESS_URL = "https://lichess.org";
+// Tests de bout en bout seulement (e2e/) : LICHESS_URL peut viser un faux Lichess local.
+// Toute autre valeur est ignorée, pour ne jamais envoyer un token ailleurs que chez Lichess.
+const LOCAL_URL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{2,5})?$/;
+export const LICHESS_URL = LOCAL_URL.test(process.env.LICHESS_URL ?? "")
+  ? process.env.LICHESS_URL!
+  : "https://lichess.org";
 const USER_AGENT = "pomachess/0.1 (Echecs en classe)";
 
 export type Space = "eleve" | "maitre";

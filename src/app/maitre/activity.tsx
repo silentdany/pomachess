@@ -35,7 +35,7 @@ export async function ActivityCard({
         <strong>
           {done} / {goal}
         </strong>{" "}
-        parties entre élèves cette semaine. <Link href="/maitre/reglages">Changer l&apos;objectif</Link>
+        {goal > 1 ? "parties" : "partie"} entre élèves cette semaine. <Link href="/maitre/reglages">Changer l&apos;objectif</Link>
       </p>
       <h3 className={styles.legend}>À surveiller</h3>
       {drifting.length === 0 ? (

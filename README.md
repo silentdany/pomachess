@@ -29,6 +29,27 @@ npm run dev
 
 Plan de test complet du MVP : [docs/plan-de-test.md](docs/plan-de-test.md).
 
+### Tests de bout en bout (sans compte Lichess)
+
+`e2e/` contient un faux Lichess (`mock-lichess.mjs` : OAuth, défis, Board API, équipe, suisses) et des scénarios qui pilotent l'appli comme des navigateurs (`scenarios.mjs`, `scenarios-jeu.mjs`). Les numéros suivent le plan de test.
+
+1. Créer une branche Neon de test, **jamais** la base principale : les scénarios effacent et recréent l'école `mockclub`.
+2. Écrire hors du dépôt un fichier `~/.pomachess-e2e.env`, valeurs entre apostrophes :
+   ```
+   DATABASE_URL='postgresql://…@ep-xxx-pooler…/pomachess?sslmode=require'
+   E2E_DB_HOST='ep-xxx'
+   ```
+3. Lancer le faux Lichess (port 4100) et la copie de l'appli (port 3001) :
+   ```
+   bash e2e/start.sh            # SKIP_BUILD=1 pour réutiliser le dernier build
+   ```
+4. Dans un autre terminal :
+   ```
+   set -a; source ~/.pomachess-e2e.env; set +a; node e2e/scenarios.mjs
+   ```
+
+Garde-fous : `start.sh` et les scénarios s'arrêtent si `DATABASE_URL` ne vise pas `E2E_DB_HOST`, ou vise la base de `.env.local`. `LICHESS_URL` n'est accepté que s'il pointe vers `localhost` : en production, les tokens ne partent que vers lichess.org. Pour essayer l'appli à la main contre le faux Lichess, ouvrir http://localhost:3001 : la page de consentement propose un bouton par compte de test.
+
 ## Licence
 
 Le plateau utilise `chessground` (GPL-3) : le dépôt sera publié sous GPL-3.

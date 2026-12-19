@@ -131,7 +131,7 @@ function GoalCard({ goal, done, mine }: { goal: number; done: number | null; min
         Objectif de la classe
       </h2>
       <p>
-        {goal} parties entre copains cette semaine{reached ? " : bravo, c'est gagné !" : "."}
+        {goal} {goal > 1 ? "parties" : "partie"} entre copains cette semaine{reached ? " : bravo, c'est gagné !" : "."}
       </p>
       <div
         className={styles.goalBar}
