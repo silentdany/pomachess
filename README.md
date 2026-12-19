@@ -7,7 +7,7 @@ Une couche « classe » par-dessus Lichess pour les élèves d'une école primai
 ```sh
 nvm use                      # Node 24
 npm install
-cp .env.example .env.local   # puis renseigner les URLs Neon (région Frankfurt)
+cp .env.example .env.local   # URLs Neon (Frankfurt) et SESSION_SECRET (openssl rand -base64 32)
 npm run db:migrate
 npm run dev
 ```
@@ -22,6 +22,7 @@ npm run dev
 | `npm run db:generate` | Génère une migration depuis `src/db/schema.ts` |
 | `npm run db:migrate` | Applique les migrations (connexion directe `DATABASE_URL_UNPOOLED`) |
 | `npm run db:studio` | Explorer la base |
+| `npm run school:add -- --team <id> --name "<nom>" --teacher <pseudo>` | Déclare une école (équipe Lichess) et son maître, en attendant l'espace maître |
 
 ## Licence
 

@@ -23,20 +23,23 @@ Maquettes : https://claude.ai/artifact/FDGRecNi4FduN2uHGvNeDi
 
 - **Comptes élèves** : créés par le maître via Lichess Classes, avec le kid mode. On ne crée jamais de compte.
 - **Connexion** : OAuth Lichess en PKCE. Le serveur vérifie le token avec `GET /api/account` et récupère l'id Lichess. C'est notre seule identité.
-- **Scopes** : demander le minimum par rôle. Élève : `board:play`, `challenge:read`, `challenge:write`. Maître : en plus `team:read`, `team:lead` (ou équivalent) et `challenge:bulk`. Vérifier les noms exacts dans la doc avant d'implémenter.
+- **Scopes** (noms vérifiés dans la spec OpenAPI Lichess, voir `src/lib/lichess.ts`) : demander le minimum par espace. Élève : `board:play`, `challenge:read`, `challenge:write`. Maître : en plus `team:read`, `team:lead`, `challenge:bulk` et `tournament:write` (création des suisses). L'espace est choisi à la connexion (« Entrer avec Lichess » ou « Espace maître ») ; le droit maître vient seulement de la table `staff`.
+- **Session** : cookie `session` httpOnly, chiffré en AES-256-GCM (`SESSION_SECRET`), 30 jours au plus. Déconnexion = révocation du token (`DELETE /api/token`). Client OAuth non enregistré, `client_id` = `pomachess`, retour sur `/auth/callback`.
+- **User-Agent** : obligatoire sur chaque appel à Lichess.
 - **Club de l'école** : une équipe Lichess fermée. Roster via l'API Teams (membres, demandes d'adhésion, retrait).
+- **Liste des copains (décidé)** : la liste des membres d'une équipe fermée est privée (401 sans `team:read`, vérifié sur l'équipe de test `pomarez`). Les élèves ne lisent donc jamais le roster Lichess : leur grille vient de nos tables `groups` / `members`, remplies par le maître. Pas de `team:read` côté élève. Seul le maître lit le roster Lichess.
 - **Défis** : `POST /api/challenge/{username}` entre membres autorisés. Le flux `GET /api/stream/event` reçoit les défis entrants et les débuts de partie.
 - **Filtrage des défis** : quand l'appli est ouverte, refuser automatiquement (`POST /api/challenge/{id}/decline`) tout défi venant d'un joueur hors du périmètre autorisé. Ça ne protège que si l'appli est ouverte : le dire dans la doc parents.
 - **Jeu** : Board API. `GET /api/board/game/stream/{id}` pour l'état, `POST /api/board/game/{id}/move/{uci}` pour jouer, plus abandon et nulle.
 - **Cadences** : la Board API accepte rapide, classique et correspondance. Le blitz passe seulement pour les défis directs, contre l'IA et en bulk pairing. Cadences proposées : 10 et 15 min (défis directs), 30 min.
 - **Rondes et tournois** : bulk pairing pour une ronde lancée par le maître (API en alpha, isoler le code). Tournois suisses via l'API Swiss, rattachés à l'équipe.
-- **Rate limit** : une seule requête à la fois par token. Sur un 429, attendre une minute avant de réessayer. Prévoir une file côté client.
+- **Rate limit** : une seule requête à la fois par token. Sur un 429, attendre une minute avant de réessayer. Prévoir une file côté client. Côté serveur, `src/lib/lichess.ts` sérialise déjà les appels par token (dans un même processus seulement).
 
 ### À vérifier dès le début
 
 - Existe-t-il une API pour lire une Lichess Class ? Sinon, l'équipe Lichess reste la source du roster.
 - Le kid mode bloque-t-il bien le chat et le forum d'une équipe ? Un compte en kid mode peut-il rejoindre une équipe ?
-- Noms exacts des scopes OAuth et conditions d'accès au bulk pairing.
+- Conditions d'accès au bulk pairing (les noms de scopes sont vérifiés).
 
 ## Stack
 
