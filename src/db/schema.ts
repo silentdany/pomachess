@@ -43,8 +43,10 @@ export const schools = pgTable("schools", {
   lichessTeamId: text("lichess_team_id").notNull().unique(),
   // Les horaires de jeu sont en heure locale de l'école, pas en UTC.
   timezone: text("timezone").notNull().default("Europe/Paris"),
+  // Objectif commun de la classe : parties entre élèves de l'école, par semaine.
+  weeklyGoal: integer("weekly_goal").notNull().default(20),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [check("schools_weekly_goal", sql`${t.weeklyGoal} between 1 and 500`)]);
 
 export const staff = pgTable(
   "staff",

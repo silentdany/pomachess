@@ -1,0 +1,2 @@
+ALTER TABLE "schools" ADD COLUMN "weekly_goal" integer DEFAULT 20 NOT NULL;--> statement-breakpoint
+ALTER TABLE "schools" ADD CONSTRAINT "schools_weekly_goal" CHECK ("schools"."weekly_goal" between 1 and 500);

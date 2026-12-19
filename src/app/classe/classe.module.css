@@ -277,3 +277,36 @@ button:disabled {
   font-weight: 600;
   color: var(--green);
 }
+
+.meLink {
+  font-weight: 600;
+  color: var(--green);
+}
+
+/* Objectif commun de la classe : une barre, pas de classement. */
+.goal {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.goalBar {
+  height: 18px;
+  border-radius: 9px;
+  background: #efe3c8;
+  overflow: hidden;
+}
+
+.goalBar span {
+  display: block;
+  height: 100%;
+  border-radius: 9px;
+  background: var(--green);
+}
+
+.goalText {
+  color: var(--text-2);
+}

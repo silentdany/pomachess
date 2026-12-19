@@ -482,3 +482,77 @@ export const terminateSwiss = (token: string, id: string) => swissPost(token, id
 /** Lance la ronde suivante à `at` (ms) ; les rondes suivantes restent alors manuelles. */
 export const scheduleNextSwissRound = (token: string, id: string, at: number) =>
   swissPost(token, id, "schedule-next-round", new URLSearchParams({ date: String(at) })).then(() => {});
+
+// ---------- Historique (lu en direct, jamais stocké : règle 2) ----------
+
+/** Ce qu'on lit d'une partie terminée (GameJson). `moves` : coups en SAN, si demandés. */
+export type PastGame = {
+  id: string;
+  createdAt: number;
+  status: string;
+  winner: "white" | "black" | null;
+  white: { id: string | null; name: string };
+  black: { id: string | null; name: string };
+  variant: string;
+  /** Minutes de pendule, ou null (correspondance). */
+  minutes: number | null;
+  initialFen: string | null;
+  moves: string[];
+};
+
+function pastPlayer(v: unknown): { id: string | null; name: string } {
+  if (!isRecord(v)) return { id: null, name: "?" };
+  if (isRecord(v.user) && typeof v.user.id === "string") {
+    return { id: v.user.id, name: typeof v.user.name === "string" ? v.user.name : v.user.id };
+  }
+  return { id: null, name: typeof v.aiLevel === "number" ? `Ordinateur niveau ${v.aiLevel}` : "Anonyme" };
+}
+
+export function parsePastGame(v: unknown): PastGame | null {
+  if (!isRecord(v) || typeof v.id !== "string" || typeof v.status !== "string" || !isRecord(v.players)) return null;
+  return {
+    id: v.id,
+    createdAt: typeof v.createdAt === "number" ? v.createdAt : 0,
+    status: v.status,
+    winner: v.winner === "white" || v.winner === "black" ? v.winner : null,
+    white: pastPlayer(v.players.white),
+    black: pastPlayer(v.players.black),
+    variant: typeof v.variant === "string" ? v.variant : "standard",
+    minutes: isRecord(v.clock) && typeof v.clock.initial === "number" ? Math.round(v.clock.initial / 60) : null,
+    initialFen: typeof v.initialFen === "string" ? v.initialFen : null,
+    moves: typeof v.moves === "string" ? v.moves.split(" ").filter(Boolean) : [],
+  };
+}
+
+/** Parties terminées d'un joueur, des plus récentes aux plus anciennes. Sans token. */
+export async function getUserGames(
+  userId: string,
+  opts: { max: number; since?: number; moves?: boolean },
+): Promise<PastGame[]> {
+  const query = new URLSearchParams({
+    max: String(opts.max),
+    moves: opts.moves ? "true" : "false",
+    tags: "false",
+    finished: "true",
+    ongoing: "false",
+  });
+  if (opts.since) query.set("since", String(opts.since));
+  const text = await call(`/api/games/user/${encodeURIComponent(userId)}?${query}`, {
+    accept: "application/x-ndjson",
+  });
+  return parseNdjson(text).flatMap((g) => {
+    const game = parsePastGame(g);
+    return game ? [game] : [];
+  });
+}
+
+/** Une partie, avec ses coups en SAN. null si elle n'existe pas. */
+export async function getPastGame(gameId: string): Promise<PastGame | null> {
+  if (!GAME_ID.test(gameId)) return null;
+  try {
+    return parsePastGame(JSON.parse(await call(`/game/export/${gameId}?moves=true&tags=false&clocks=false`, {})));
+  } catch (error) {
+    if (error instanceof LichessError && error.status === 404) return null;
+    throw error;
+  }
+}

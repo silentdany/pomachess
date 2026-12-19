@@ -1,0 +1,190 @@
+.page {
+  width: min(1100px, 100%);
+  margin: 0 auto;
+  padding: 16px;
+  display: grid;
+  gap: 16px;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  font-size: 26px;
+  color: var(--green);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 2px solid var(--green);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--green);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.note {
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* Liste */
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 10px 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.link:hover {
+  border-color: var(--green);
+}
+
+.icon {
+  font-size: 28px;
+}
+
+.what {
+  display: grid;
+  flex: 1;
+  font-size: 18px;
+}
+
+.when {
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.see {
+  color: var(--green);
+  font-weight: 600;
+}
+
+/* Revue */
+.review {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, auto) minmax(240px, 320px);
+  align-items: start;
+  justify-content: center;
+}
+
+@media (max-width: 860px) {
+  .review {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+}
+
+.boardColumn {
+  display: grid;
+  gap: 6px;
+  width: min(92vw, calc(100dvh - 220px), 640px);
+}
+
+.board {
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.player {
+  font-weight: 600;
+}
+
+.side {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+}
+
+.position {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.controls button {
+  min-height: 52px;
+  border: 2px solid var(--green);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--green);
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.controls button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.moves {
+  list-style: none;
+  margin: 0;
+  padding: 8px;
+  max-height: 40dvh;
+  overflow-y: auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  display: grid;
+  gap: 2px;
+}
+
+.moves li {
+  display: grid;
+  grid-template-columns: 2.5em 1fr 1fr;
+  align-items: center;
+  gap: 4px;
+}
+
+.moveNumber {
+  color: var(--text-2);
+}
+
+.move {
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  padding: 0 8px;
+  cursor: pointer;
+}
+
+.moveCurrent {
+  background: var(--accent);
+  font-weight: 700;
+}

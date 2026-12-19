@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { describeRule, getGroupRule, getMembers, getSchoolRule, groupedIds, NO_RULE } from "@/lib/groups";
 import { groupOfSchool, readClub, requireStaff } from "@/lib/staff";
@@ -14,6 +15,7 @@ import {
   suivreReglesEcole,
   supprimerGroupe,
 } from "../../actions";
+import { ActivityCell } from "../../activity";
 import { EntrerMaitre } from "../../entrer-maitre";
 import styles from "../../maitre.module.css";
 import { RuleFields, ruleKey } from "../../rule-fields";
@@ -84,6 +86,8 @@ export default async function Groupe({ params }: PageProps<"/maitre/groupes/[id]
                   <thead>
                     <tr>
                       <th scope="col">Élève</th>
+                      <th scope="col">Parties (7 j)</th>
+                      <th scope="col">Dernière partie</th>
                       <th scope="col">Statut</th>
                       <th scope="col">Actions</th>
                     </tr>
@@ -97,6 +101,16 @@ export default async function Groupe({ params }: PageProps<"/maitre/groupes/[id]
                             <span className={styles.small}> · plus dans le club</span>
                           )}
                         </th>
+                        <td>
+                          <Suspense fallback="…">
+                            <ActivityCell schoolId={ctx.school.id} id={m.id} what="7j" />
+                          </Suspense>
+                        </td>
+                        <td>
+                          <Suspense fallback="…">
+                            <ActivityCell schoolId={ctx.school.id} id={m.id} what="derniere" />
+                          </Suspense>
+                        </td>
                         <td>
                           <span className={`${styles.pill} ${m.paused ? styles.pillPaused : styles.pillActive}`}>
                             {m.paused ? "En pause" : "Actif"}

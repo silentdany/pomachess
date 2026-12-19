@@ -37,7 +37,9 @@ function formatClock(ms: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-function resultText(state: State, me: Color, opponent: string): { title: string; detail: string } {
+type Result = { kind: "gagnee" | "perdue" | "nulle" | "annulee"; title: string; detail: string };
+
+function resultText(state: State, me: Color, opponent: string): Result {
   const reasons: Record<string, string> = {
     mate: "Échec et mat.",
     resign: "Abandon.",
@@ -49,11 +51,31 @@ function resultText(state: State, me: Color, opponent: string): { title: string;
   };
   const detail = reasons[state.status] ?? "";
   if (state.status === "aborted" || state.status === "noStart") {
-    return { title: "Partie annulée", detail: "Personne n'a perdu." };
+    return { kind: "annulee", title: "Partie annulée", detail: "Personne n'a perdu." };
   }
-  if (!state.winner) return { title: "Partie nulle", detail };
-  if (state.winner === me) return { title: "Tu as gagné !", detail };
-  return { title: "Tu as perdu", detail: `${detail} Bravo d'avoir joué contre ${opponent} !` };
+  if (!state.winner) return { kind: "nulle", title: "Partie nulle", detail: `${detail} Bien joué tous les deux !` };
+  if (state.winner === me) return { kind: "gagnee", title: "Tu as gagné !", detail: `${detail} Bravo !` };
+  // Message doux : on retient l'effort, pas la défaite.
+  return {
+    kind: "perdue",
+    title: "Pas cette fois",
+    detail: `${detail} Chaque partie te fait progresser. Merci d'avoir joué contre ${opponent} !`,
+  };
+}
+
+/** Petite fête de victoire : des pièces qui tombent. Coupée si l'appareil demande moins d'animations (CSS). */
+const PARTY = ["♔", "♕", "♖", "♗", "♘", "★", "♔", "♕", "★", "♘", "♗", "★"];
+
+function Party() {
+  return (
+    <div className={styles.party} aria-hidden>
+      {PARTY.map((p, i) => (
+        <span key={i} style={{ left: `${(i * 83) % 100}%`, animationDelay: `${(i % 6) * 0.25}s` }}>
+          {p}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 export function Plateau({ gameId }: { gameId: string }) {
@@ -287,12 +309,28 @@ export function Plateau({ gameId }: { gameId: string }) {
         {lost && playing && <p className={styles.note}>Connexion perdue. On reconnecte…</p>}
 
         {result ? (
-          <div className={styles.result} role="status">
+          <div className={`${styles.result} ${styles[result.kind]}`} role="status">
+            {result.kind === "gagnee" && <Party />}
+            <p className={styles.resultIcon} aria-hidden>
+              {result.kind === "gagnee" ? "🏆" : result.kind === "perdue" ? "🌱" : result.kind === "nulle" ? "🤝" : "↩"}
+            </p>
             <h1 className={styles.resultTitle}>{result.title}</h1>
-            {result.detail && <p>{result.detail}</p>}
-            <Link className={styles.primary} href="/classe">
-              Retour à ma classe
-            </Link>
+            {result.detail && <p>{result.detail.trim()}</p>}
+            <div className={styles.endActions}>
+              {opponent && (
+                <Link className={styles.primary} href={`/classe?defier=${encodeURIComponent(opponent.id)}`}>
+                  Rejouer
+                </Link>
+              )}
+              {result.kind !== "annulee" && (state?.moves.length ?? 0) > 0 && (
+                <Link className={styles.secondary} href={`/mes-parties/${gameId}`}>
+                  Revoir la partie
+                </Link>
+              )}
+              <Link className={styles.secondary} href="/classe">
+                Ma classe
+              </Link>
+            </div>
           </div>
         ) : (
           info &&

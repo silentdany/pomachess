@@ -39,6 +39,7 @@ export function ClasseLive({
   refreshMs,
   rounds,
   swiss,
+  initialPick,
 }: {
   friends: Friend[];
   canPlayNow: boolean;
@@ -46,6 +47,8 @@ export function ClasseLive({
   refreshMs: number;
   rounds: RoundCard[];
   swiss: SwissCard[];
+  /** Copain dont le choix du temps est déjà ouvert (« Rejouer » en fin de partie). */
+  initialPick: string | null;
 }) {
   const router = useRouter();
   // Clé stable : un nouveau rendu serveur ne relance pas la lecture des statuts.
@@ -62,7 +65,7 @@ export function ClasseLive({
   const [statuses, setStatuses] = useState<Record<string, Status>>({});
   const [incoming, setIncoming] = useState<Incoming[]>([]);
   const [outgoing, setOutgoing] = useState<Outgoing | null>(null);
-  const [picking, setPicking] = useState<string | null>(null);
+  const [picking, setPicking] = useState<string | null>(initialPick);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 

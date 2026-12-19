@@ -60,7 +60,7 @@ Maquettes : https://claude.ai/artifact/FDGRecNi4FduN2uHGvNeDi
 ## Base de données
 
 ```
-schools       id, name, lichess_team_id, timezone, created_at
+schools       id, name, lichess_team_id, timezone, weekly_goal (int, 1 à 500), created_at
 staff         lichess_id, school_id, role ('teacher' | 'co_teacher')
 groups        id, school_id, name, slot_label
 members       lichess_id, group_id, paused (bool), joined_at
@@ -82,6 +82,7 @@ Source de vérité : `src/db/schema.ts`. Migrations dans `drizzle/`, générées
 - `open_to_school` (« Qui peut-on défier ? Toute l'école ») : un élève dont un groupe est ouvert peut défier les élèves de l'école dont un groupe est ouvert aussi. La relation reste symétrique.
 - Application (`src/lib/rules.ts`, logique pure et testée ; `src/lib/perimeter.ts` lit la base) : cadences = union de ses groupes, puis intersection avec celles du copain ; peut jouer maintenant si au moins une de ses règles l'autorise à l'heure locale de l'école ; `open` si un de ses groupes est ouvert. Un défi n'est possible que si les deux élèves peuvent jouer maintenant. Le périmètre est relu à chaque défi reçu.
 - L'historique des parties (« Mes parties ») se lit en direct sur Lichess et n'est jamais stocké.
+- Activité (`src/lib/activity.ts`, logique pure dans `activity-logic.ts`) : parties des 30 derniers jours de chaque élève, lues sans token (`GET /api/games/user/{id}`), un appel par élève, mises en cache par école avec `"use cache"` (10 min, jamais en base). Elles donnent l'objectif commun (parties entre élèves de l'école depuis lundi 0 h, heure de l'école, sur `weekly_goal`), les colonnes « Parties (7 j) » et « Dernière partie » d'un groupe, et « À surveiller » (pas de partie depuis 14 jours). Les parties annulées ne comptent pas. Ces lectures sont dans des `<Suspense>` : la page n'attend pas Lichess.
 
 Un élève peut appartenir à plusieurs groupes. Les règles appliquées sont les plus permissives de ses groupes, sauf `paused` qui bloque tout.
 

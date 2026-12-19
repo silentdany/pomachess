@@ -72,3 +72,24 @@ export function squareIsLight(square: Square): boolean {
   const rank = Number(square[1]) - 1;
   return (file + rank) % 2 === 1;
 }
+
+/** Une position de la revue : après `ply` demi-coups. */
+export type ReviewStep = { fen: string; lastMove?: [Square, Square]; san?: string; check: boolean };
+
+/**
+ * Toutes les positions d'une partie terminée, coups en SAN (export Lichess).
+ * Pour revoir la partie coup par coup : aucune évaluation, aucune aide (règle 4).
+ */
+export function replaySan(initialFen: string | null, sans: string[]): ReviewStep[] {
+  const chess = initialFen ? new Chess(initialFen) : new Chess();
+  const steps: ReviewStep[] = [{ fen: chess.fen(), check: chess.inCheck() }];
+  for (const san of sans) {
+    try {
+      const m = chess.move(san);
+      steps.push({ fen: chess.fen(), lastMove: [m.from, m.to], san: m.san, check: chess.inCheck() });
+    } catch {
+      break;
+    }
+  }
+  return steps;
+}

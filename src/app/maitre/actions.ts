@@ -260,3 +260,15 @@ export async function repondreDemande(userId: string, answer: "accept" | "declin
   refresh();
   return { ok: true };
 }
+
+// ---------- Objectif de la classe ----------
+
+export async function enregistrerObjectif(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  const ctx = await staffForAction();
+  if (!ctx) return DENIED;
+  const goal = Number(text(formData, "objectif"));
+  if (!Number.isInteger(goal) || goal < 1 || goal > 500) return { ok: false, message: "Un nombre de 1 à 500." };
+  await db.update(schema.schools).set({ weeklyGoal: goal }).where(eq(schema.schools.id, ctx.school.id));
+  refresh();
+  return { ok: true, message: "Objectif enregistré." };
+}

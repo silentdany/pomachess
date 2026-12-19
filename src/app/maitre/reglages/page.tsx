@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getSchoolRule, NO_RULE } from "@/lib/groups";
 import { requireStaff } from "@/lib/staff";
 
-import { enregistrerReglesEcole } from "../actions";
+import { enregistrerObjectif, enregistrerReglesEcole } from "../actions";
 import { EntrerMaitre } from "../entrer-maitre";
 import styles from "../maitre.module.css";
 import { RuleFields, ruleKey } from "../rule-fields";
@@ -44,6 +44,35 @@ export default async function Reglages() {
           </p>
           <StatusForm key={ruleKey(rule) + String(schoolRule !== null)} action={enregistrerReglesEcole}>
             <RuleFields rule={rule} />
+            <div>
+              <button type="submit" className={styles.primary}>
+                Enregistrer
+              </button>
+            </div>
+          </StatusForm>
+        </section>
+
+        <section aria-labelledby="objectif" className={`${styles.card} ${styles.narrow}`}>
+          <h2 id="objectif" className={styles.cardTitle}>
+            Objectif de la classe
+          </h2>
+          <p className={styles.small}>
+            Les élèves voient une barre commune : les parties jouées entre élèves de l&apos;école depuis lundi. Pas de
+            classement.
+          </p>
+          <StatusForm key={ctx.school.weeklyGoal} action={enregistrerObjectif}>
+            <label className={styles.field}>
+              Parties par semaine
+              <input
+                className={styles.input}
+                name="objectif"
+                type="number"
+                min={1}
+                max={500}
+                defaultValue={ctx.school.weeklyGoal}
+                required
+              />
+            </label>
             <div>
               <button type="submit" className={styles.primary}>
                 Enregistrer

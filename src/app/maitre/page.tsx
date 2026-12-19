@@ -5,7 +5,10 @@ import { listEvents } from "@/lib/events";
 import { groupedIds, listGroups } from "@/lib/groups";
 import { readClub, requireStaff } from "@/lib/staff";
 
+import { Suspense } from "react";
+
 import { creerGroupe, repondreDemande } from "./actions";
+import { ActivityCard, ActivityFrame } from "./activity";
 import { EntrerMaitre } from "./entrer-maitre";
 import styles from "./maitre.module.css";
 import { ActionButton, StatusForm } from "./ui";
@@ -110,6 +113,15 @@ export default async function TableauDeBord() {
         </section>
 
         <div className={styles.narrow}>
+          <Suspense fallback={<ActivityFrame />}>
+            <ActivityCard
+              schoolId={ctx.school.id}
+              timeZone={ctx.school.timezone}
+              goal={ctx.school.weeklyGoal}
+              names={Object.fromEntries(club.kind === "ok" ? club.members.map((m) => [m.id, m.name]) : [])}
+            />
+          </Suspense>
+
           <section aria-labelledby="evenements" className={styles.card}>
             <h2 id="evenements" className={styles.cardTitle}>
               Événements
