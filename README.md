@@ -25,6 +25,10 @@ npm run dev
 | `npm run school:add -- --team <id> --name "<nom>" --teacher <pseudo>` | Déclare une école (équipe Lichess) et son maître, en attendant l'espace maître |
 | `npm run group:add -- --team <id> --group "<nom>" --members a,b` | Crée un groupe et y ajoute des élèves, en attendant l'espace maître |
 
+## Tester
+
+Plan de test complet du MVP : [docs/plan-de-test.md](docs/plan-de-test.md).
+
 ## Licence
 
 Le plateau utilise `chessground` (GPL-3) : le dépôt sera publié sous GPL-3.
