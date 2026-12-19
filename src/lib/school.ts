@@ -1,10 +1,9 @@
 import "server-only";
 
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import { db, schema } from "@/db";
 
-import { getTeamsOf } from "./lichess";
 import type { Session } from "./session";
 
 export type SchoolAccess = {
@@ -14,29 +13,24 @@ export type SchoolAccess = {
 };
 
 /**
- * École de l'utilisateur. Un maître est trouvé par la table staff ;
- * un élève par son appartenance à l'équipe Lichess d'une école connue.
+ * École de l'utilisateur, sans appel à Lichess : un maître par la table staff,
+ * un élève par ses groupes (le roster Lichess reste réservé au maître).
  */
 export async function findSchool(session: Session): Promise<SchoolAccess | null> {
-  const staffRows = await db
+  const [staff] = await db
     .select({ school: schema.schools, role: schema.staff.role })
     .from(schema.staff)
     .innerJoin(schema.schools, eq(schema.staff.schoolId, schema.schools.id))
     .where(eq(schema.staff.lichessId, session.id))
     .limit(1);
-  if (staffRows[0]) return { school: staffRows[0].school, staffRole: staffRows[0].role };
+  if (staff) return { school: staff.school, staffRole: staff.role };
 
-  const teams = await getTeamsOf(session.username, session.token);
-  if (teams.length === 0) return null;
-  const [school] = await db
-    .select()
-    .from(schema.schools)
-    .where(
-      inArray(
-        schema.schools.lichessTeamId,
-        teams.map((t) => t.id),
-      ),
-    )
+  const [member] = await db
+    .select({ school: schema.schools })
+    .from(schema.members)
+    .innerJoin(schema.groups, eq(schema.members.groupId, schema.groups.id))
+    .innerJoin(schema.schools, eq(schema.groups.schoolId, schema.schools.id))
+    .where(eq(schema.members.lichessId, session.id))
     .limit(1);
-  return school ? { school, staffRole: null } : null;
+  return member ? { school: member.school, staffRole: null } : null;
 }

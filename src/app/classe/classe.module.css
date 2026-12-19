@@ -27,6 +27,12 @@
   margin-bottom: 12px;
 }
 
+.offline {
+  color: var(--text-2);
+  font-size: 16px;
+  font-weight: 400;
+}
+
 .me {
   font-size: 18px;
 }
@@ -38,42 +44,90 @@
   padding: 16px;
 }
 
-.secondary {
+.secondary,
+.challenge,
+.clock,
+.yes {
   min-height: 48px;
   padding: 0 20px;
   border-radius: 12px;
-  border: 2px solid var(--green);
-  background: var(--card);
-  color: var(--green);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 
+.secondary {
+  border: 2px solid var(--green);
+  background: var(--card);
+  color: var(--green);
+}
+
+.challenge {
+  width: 100%;
+  border: 0;
+  background: var(--green);
+  color: #fff;
+}
+
+.challenge:disabled {
+  background: var(--border);
+  color: var(--text-2);
+  cursor: not-allowed;
+}
+
+.clocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 8px;
+}
+
+.clock {
+  padding: 0 8px;
+  border: 2px solid var(--green);
+  background: var(--card);
+  color: var(--green);
+}
+
+.yes {
+  min-height: 56px;
+  border: 0;
+  background: var(--accent);
+  color: var(--text);
+  font-size: 20px;
+}
+
+button:disabled {
+  opacity: 0.7;
+}
+
 .grid {
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 12px;
 }
 
 .friend {
-  display: flex;
-  align-items: center;
+  display: grid;
   gap: 12px;
-  min-height: 64px;
-  padding: 12px;
+  padding: 14px;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+}
+
+.friendHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .avatar {
   flex: none;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: var(--sq-light);
   color: var(--green);
@@ -85,7 +139,111 @@
   font-weight: 600;
 }
 
+.status {
+  font-size: 14px;
+  color: var(--text-2);
+}
+
+.en-ligne {
+  color: var(--green);
+}
+
+.partie {
+  color: #7a5a00;
+}
+
+.hors-ligne,
+.inconnu {
+  color: var(--text-2);
+}
+
 .you {
   color: var(--text-2);
   font-weight: 400;
+}
+
+.waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #fdf0d3;
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+}
+
+/* Défi reçu : plein écran. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(27, 42, 34, 0.55);
+}
+
+.dialog {
+  width: min(440px, 100%);
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 32px 24px;
+  background: var(--card);
+  border: 3px solid var(--accent);
+  border-radius: 20px;
+  text-align: center;
+  animation: pop 0.25s ease-out;
+}
+
+.dialogIcon {
+  font-size: 56px;
+  line-height: 1;
+  color: var(--green);
+}
+
+.dialogTitle {
+  font-size: 26px;
+  color: var(--green);
+}
+
+.dialogClock {
+  font-size: 18px;
+  color: var(--text-2);
+}
+
+.dialogActions {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.staffSection {
+  margin-top: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
+.roster {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.roster li {
+  padding: 6px 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.94);
+    opacity: 0;
+  }
 }

@@ -23,6 +23,7 @@ npm run dev
 | `npm run db:migrate` | Applique les migrations (connexion directe `DATABASE_URL_UNPOOLED`) |
 | `npm run db:studio` | Explorer la base |
 | `npm run school:add -- --team <id> --name "<nom>" --teacher <pseudo>` | Déclare une école (équipe Lichess) et son maître, en attendant l'espace maître |
+| `npm run group:add -- --team <id> --group "<nom>" --members a,b` | Crée un groupe et y ajoute des élèves, en attendant l'espace maître |
 
 ## Licence
 

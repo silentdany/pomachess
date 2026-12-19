@@ -12,7 +12,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:check": "drizzle-kit check",
     "db:studio": "drizzle-kit studio",
-    "school:add": "node --env-file-if-exists=.env.local scripts/add-school.mjs"
+    "school:add": "node --env-file-if-exists=.env.local scripts/add-school.mjs",
+    "group:add": "node --env-file-if-exists=.env.local scripts/add-group.mjs"
   },
   "engines": {
     "node": ">=24"

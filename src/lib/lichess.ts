@@ -85,8 +85,47 @@ function parseNdjson(text: string): unknown[] {
     .map((line) => JSON.parse(line) as unknown);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+/**
+ * Ouvre un flux ndjson de Lichess et rend un objet par ligne (les lignes vides de
+ * keep-alive sont sautées). Hors de la file : un flux reste ouvert longtemps et
+ * bloquerait les autres appels. S'arrête quand Lichess ferme le flux ou sur `signal`.
+ */
+export async function* streamNdjson(
+  path: string,
+  { token, method = "GET", body, signal }: Init & { signal?: AbortSignal },
+): AsyncGenerator<unknown> {
+  const headers: Record<string, string> = {
+    "User-Agent": USER_AGENT,
+    Accept: "application/x-ndjson",
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`${LICHESS_URL}${path}`, { method, headers, body, signal, cache: "no-store" });
+  if (!res.ok || !res.body) {
+    await res.body?.cancel();
+    throw new LichessError(res.status, `Lichess ${method} ${path} : HTTP ${res.status}`);
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      let newline: number;
+      while ((newline = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, newline).trim();
+        buffer = buffer.slice(newline + 1);
+        if (line) yield JSON.parse(line) as unknown;
+      }
+    }
+    if (buffer.trim()) yield JSON.parse(buffer) as unknown;
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
 }
 
 // ---------- OAuth ----------
@@ -154,20 +193,6 @@ export async function getAccount(token: string): Promise<Account> {
 
 // ---------- Équipes ----------
 
-export type TeamRef = { id: string; name: string };
-
-export async function getTeamsOf(username: string, token: string): Promise<TeamRef[]> {
-  const data: unknown = JSON.parse(
-    await call(`/api/team/of/${encodeURIComponent(username)}`, { token }),
-  );
-  if (!Array.isArray(data)) return [];
-  return data.flatMap((t) =>
-    isRecord(t) && typeof t.id === "string" && typeof t.name === "string"
-      ? [{ id: t.id, name: t.name }]
-      : [],
-  );
-}
-
 export type TeamMember = { id: string; name: string; title?: string };
 
 /** Membres de l'équipe, du plus récent au plus ancien (5 000 au plus). */
@@ -181,4 +206,111 @@ export async function getTeamMembers(teamId: string, token: string): Promise<Tea
       ? [{ id: m.id, name: m.name, ...(typeof m.title === "string" ? { title: m.title } : {}) }]
       : [],
   );
+}
+
+// ---------- Statuts ----------
+
+export type UserStatus = { id: string; name: string; online: boolean; playing: boolean };
+
+/** Statut en ligne / en partie, sans token. 100 ids au plus par appel. */
+export async function getStatuses(ids: string[]): Promise<UserStatus[]> {
+  if (ids.length === 0) return [];
+  const query = new URLSearchParams({ ids: ids.slice(0, 100).join(",") });
+  const data: unknown = JSON.parse(await call(`/api/users/status?${query}`, {}));
+  if (!Array.isArray(data)) return [];
+  return data.flatMap((u) =>
+    isRecord(u) && typeof u.id === "string" && typeof u.name === "string"
+      ? [{ id: u.id, name: u.name, online: u.online === true, playing: u.playing === true }]
+      : [],
+  );
+}
+
+// ---------- Défis ----------
+
+/** Ce qu'on garde d'un défi Lichess (ChallengeJson). */
+export type Challenge = {
+  id: string;
+  status: string;
+  challenger: { id: string; name: string };
+  destUser: { id: string; name: string } | null;
+  variant: string;
+  rated: boolean;
+  /** Pendule en secondes, ou null pour une partie par correspondance ou sans limite. */
+  clock: { limit: number; increment: number } | null;
+};
+
+function readUser(v: unknown): { id: string; name: string } | null {
+  return isRecord(v) && typeof v.id === "string" && typeof v.name === "string"
+    ? { id: v.id, name: v.name }
+    : null;
+}
+
+export function parseChallenge(v: unknown): Challenge | null {
+  if (!isRecord(v) || typeof v.id !== "string") return null;
+  const challenger = readUser(v.challenger);
+  if (!challenger) return null;
+  const variant = isRecord(v.variant) && typeof v.variant.key === "string" ? v.variant.key : "";
+  const tc = v.timeControl;
+  const clock =
+    isRecord(tc) && tc.type === "clock" && typeof tc.limit === "number" && typeof tc.increment === "number"
+      ? { limit: tc.limit, increment: tc.increment }
+      : null;
+  return {
+    id: v.id,
+    status: typeof v.status === "string" ? v.status : "",
+    challenger,
+    destUser: readUser(v.destUser),
+    variant,
+    rated: v.rated === true,
+    clock,
+  };
+}
+
+/** Raisons de refus acceptées par Lichess (traduites chez l'autre joueur). */
+export type DeclineReason = "generic" | "later" | "casual" | "standard" | "timeControl";
+
+/**
+ * Défi direct, amical, en partie standard. Avec keepAliveStream, le défi reste
+ * valable tant que la connexion est ouverte (sinon il expire en 20 s).
+ * Rend d'abord le défi créé, puis `{ done: "accepted" | ... }`.
+ */
+export function challengeStream(
+  token: string,
+  username: string,
+  minutes: number,
+  signal: AbortSignal,
+): AsyncGenerator<unknown> {
+  return streamNdjson(`/api/challenge/${encodeURIComponent(username)}`, {
+    token,
+    method: "POST",
+    signal,
+    body: new URLSearchParams({
+      rated: "false",
+      "clock.limit": String(minutes * 60),
+      "clock.increment": "0",
+      color: "random",
+      variant: "standard",
+      keepAliveStream: "true",
+    }),
+  });
+}
+
+export async function showChallenge(token: string, id: string): Promise<Challenge | null> {
+  return parseChallenge(JSON.parse(await call(`/api/challenge/${encodeURIComponent(id)}/show`, { token })));
+}
+
+export async function acceptChallenge(token: string, id: string): Promise<void> {
+  await call(`/api/challenge/${encodeURIComponent(id)}/accept`, { token, method: "POST" });
+}
+
+export async function declineChallenge(token: string, id: string, reason: DeclineReason): Promise<void> {
+  await call(`/api/challenge/${encodeURIComponent(id)}/decline`, {
+    token,
+    method: "POST",
+    body: new URLSearchParams({ reason }),
+  });
+}
+
+export async function cancelChallenge(token: string, id: string): Promise<void> {
+  await call(`/api/challenge/${encodeURIComponent(id)}/cancel`, { token, method: "POST" });
 }
