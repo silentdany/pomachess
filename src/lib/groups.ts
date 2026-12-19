@@ -3,29 +3,23 @@ import "server-only";
 import { and, asc, count, eq, sql } from "drizzle-orm";
 
 import { db, schema } from "@/db";
-import { ALLOWED_CLOCKS } from "@/db/schema";
+
+import type { Rule } from "./rules";
+
+export { describeRule, NO_RULE, type Rule } from "./rules";
 
 // Lectures de l'espace maître : groupes, membres, règles.
 
-export type Rule = {
-  clocks: number[];
-  /** "HH:MM", ou null : pas de limite horaire. */
-  playFrom: string | null;
-  playUntil: string | null;
-  weekend: boolean;
-};
-
-/** Sans aucune règle : toutes les cadences, à toute heure, week-end compris. */
-export const NO_RULE: Rule = { clocks: [...ALLOWED_CLOCKS], playFrom: null, playUntil: null, weekend: true };
-
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null);
 
-function toRule(row: typeof schema.groupRules.$inferSelect): Rule {
+/** Ligne de group_rules vers Rule (heures "HH:MM", cadences triées). */
+export function toRule(row: typeof schema.groupRules.$inferSelect): Rule {
   return {
     clocks: [...row.clocks].sort((a, b) => a - b),
     playFrom: hhmm(row.playFrom),
     playUntil: hhmm(row.playUntil),
     weekend: row.weekend,
+    openToSchool: row.openToSchool,
   };
 }
 
@@ -87,12 +81,4 @@ export async function getSchoolRule(schoolId: string): Promise<Rule | null> {
     .where(and(eq(schema.groupRules.schoolId, schoolId), eq(schema.groupRules.scope, "school")))
     .limit(1);
   return row ? toRule(row) : null;
-}
-
-/** Une phrase courte qui résume une règle. */
-export function describeRule(rule: Rule): string {
-  const clocks = rule.clocks.map((c) => `${c} min`).join(", ");
-  const hours = rule.playFrom && rule.playUntil ? `de ${rule.playFrom} à ${rule.playUntil}` : "à toute heure";
-  const weekend = rule.weekend ? "week-end compris" : "pas le week-end";
-  return `${clocks} · ${hours} · ${weekend}`;
 }

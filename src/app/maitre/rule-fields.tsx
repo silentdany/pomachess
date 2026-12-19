@@ -1,5 +1,4 @@
-import { ALLOWED_CLOCKS } from "@/db/schema";
-import type { Rule } from "@/lib/groups";
+import { CLOCKS as ALLOWED_CLOCKS, type Rule } from "@/lib/rules";
 
 import styles from "./maitre.module.css";
 
@@ -8,6 +7,19 @@ export function RuleFields({ rule }: { rule: Rule }) {
   const limited = rule.playFrom !== null && rule.playUntil !== null;
   return (
     <>
+      <fieldset className={styles.fieldset}>
+        <legend className={styles.legend}>Qui peut-on défier ?</legend>
+        <label className={styles.check}>
+          <input type="radio" name="ouvert" value="groupe" defaultChecked={!rule.openToSchool} />
+          Seulement son groupe
+        </label>
+        <label className={styles.check}>
+          <input type="radio" name="ouvert" value="ecole" defaultChecked={rule.openToSchool} />
+          Toute l&apos;école
+        </label>
+        <p className={styles.small}>« Toute l&apos;école » : les élèves des autres groupes ouverts à l&apos;école.</p>
+      </fieldset>
+
       <fieldset className={styles.fieldset}>
         <legend className={styles.legend}>Cadences autorisées</legend>
         {ALLOWED_CLOCKS.map((c) => (

@@ -64,7 +64,8 @@ staff         lichess_id, school_id, role ('teacher' | 'co_teacher')
 groups        id, school_id, name, slot_label
 members       lichess_id, group_id, paused (bool), joined_at
 group_rules   id, school_id, group_id (null si scope 'school'), scope ('group' | 'school'),
-              clocks (int[] minutes), play_from (time), play_until (time), weekend (bool)
+              clocks (int[] minutes), play_from (time), play_until (time), weekend (bool),
+              open_to_school (bool)
 events        id, school_id, kind ('round' | 'swiss'), lichess_id, status, created_at
 ```
 
@@ -73,7 +74,9 @@ Source de vérité : `src/db/schema.ts`. Migrations dans `drizzle/`, générées
 - `lichess_id` est toujours l'id Lichess en minuscules (contrainte en base).
 - `timezone` : les horaires `play_from` / `play_until` sont en heure locale de l'école.
 - `group_rules` : une règle par groupe, au plus une règle d'école. Horaires nuls = pas de limite. `clocks` limité à 10, 15 et 30.
-- Un groupe sans règle propre suit la règle d'école. Sans règle d'école non plus : toutes les cadences, à toute heure, week-end compris (`NO_RULE` dans `src/lib/groups.ts`).
+- Un groupe sans règle propre suit la règle d'école. Sans règle d'école non plus : son groupe seulement, toutes les cadences, à toute heure, week-end compris (`NO_RULE` dans `src/lib/rules.ts`).
+- `open_to_school` (« Qui peut-on défier ? Toute l'école ») : un élève dont un groupe est ouvert peut défier les élèves de l'école dont un groupe est ouvert aussi. La relation reste symétrique.
+- Application (`src/lib/rules.ts`, logique pure et testée ; `src/lib/perimeter.ts` lit la base) : cadences = union de ses groupes, puis intersection avec celles du copain ; peut jouer maintenant si au moins une de ses règles l'autorise à l'heure locale de l'école ; `open` si un de ses groupes est ouvert. Un défi n'est possible que si les deux élèves peuvent jouer maintenant. Le périmètre est relu à chaque défi reçu.
 - L'historique des parties (« Mes parties ») se lit en direct sur Lichess et n'est jamais stocké.
 
 Un élève peut appartenir à plusieurs groupes. Les règles appliquées sont les plus permissives de ses groupes, sauf `paused` qui bloque tout.

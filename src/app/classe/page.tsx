@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { signOut } from "@/app/auth/actions";
-import { getPerimeter } from "@/lib/perimeter";
+import { clocksWith, getPerimeter } from "@/lib/perimeter";
 import { findSchool } from "@/lib/school";
 import { getSession } from "@/lib/session";
 
@@ -20,6 +20,11 @@ export default async function MaClasse() {
   if (!session) redirect("/");
 
   const [access, perimeter] = await Promise.all([findSchool(session), getPerimeter(session.id)]);
+  const { self } = perimeter;
+  const friends = [...perimeter.friends.keys()].sort().map((id) => {
+    const f = perimeter.friends.get(id)!;
+    return { id, clocks: clocksWith(perimeter, id), available: !f.paused && f.now };
+  });
 
   return (
     <main className={styles.page}>
@@ -49,12 +54,16 @@ export default async function MaClasse() {
         <p className={styles.note}>Tu n&apos;es pas encore dans un groupe de l&apos;école. Demande à ton maître.</p>
       )}
 
-      {access && perimeter.selfPaused && (
-        <p className={styles.note}>Les parties sont en pause pour toi. Demande à ton maître.</p>
-      )}
+      {self?.paused && <p className={styles.note}>Les parties sont en pause pour toi. Demande à ton maître.</p>}
 
-      {access && !perimeter.selfPaused && (
-        <ClasseLive friendIds={[...perimeter.friends.keys()].sort()} clocks={perimeter.clocks} />
+      {access && self && !self.paused && (
+        <ClasseLive
+          friends={friends}
+          canPlayNow={self.now}
+          windows={self.windows}
+          // Nouveau rendu toutes les deux minutes : les horaires passent.
+          refreshMs={120_000}
+        />
       )}
     </main>
   );

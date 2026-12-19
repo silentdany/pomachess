@@ -39,7 +39,8 @@ export default async function Reglages() {
           </h2>
           <p className={styles.note}>
             Elles valent pour tous les groupes qui n&apos;ont pas leurs propres règles.
-            {!schoolRule && " Pas encore de règle : toutes les cadences, à toute heure, week-end compris."}
+            {!schoolRule &&
+              " Pas encore de règle : chaque élève défie son groupe seulement, toutes les cadences, à toute heure, week-end compris."}
           </p>
           <StatusForm key={ruleKey(rule) + String(schoolRule !== null)} action={enregistrerReglesEcole}>
             <RuleFields rule={rule} />

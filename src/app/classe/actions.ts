@@ -36,7 +36,10 @@ export async function accepterDefi(id: string): Promise<ActionResult> {
     const reason = declineReasonFor(await getPerimeter(session.id), challenge);
     if (reason) {
       await declineChallenge(session.token, id, reason);
-      return { ok: false, message: "Tu ne peux pas jouer ce défi." };
+      return {
+        ok: false,
+        message: reason === "later" ? "Ce n'est pas l'heure de jouer." : "Tu ne peux pas jouer ce défi.",
+      };
     }
     await acceptChallenge(session.token, id);
     return { ok: true };

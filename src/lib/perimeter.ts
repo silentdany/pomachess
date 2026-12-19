@@ -1,64 +1,92 @@
 import "server-only";
 
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
 import { db, schema } from "@/db";
-import { ALLOWED_CLOCKS } from "@/db/schema";
 
+import { toRule } from "./groups";
 import type { Challenge, DeclineReason } from "./lichess";
+import { type Access, computePerimeter, type Rule, sharedClocks } from "./rules";
 
 /**
- * Qui peut jouer avec qui. Les copains sont les membres des mêmes groupes.
- * `paused` bloque tout : un élève en pause dans un groupe ne joue avec personne.
- * Les règles de groupe (horaires, cadences par groupe) arrivent à l'étape 6 ;
- * en attendant, les cadences autorisées sont celles de l'appli.
+ * Qui peut jouer avec qui, et quand. Les copains sont les membres des mêmes
+ * groupes, plus, si un de mes groupes est ouvert à l'école, les élèves de l'école
+ * dont un groupe est ouvert aussi (la relation reste symétrique).
+ * Règle d'un groupe : la sienne, sinon celle de l'école, sinon NO_RULE.
+ * Un élève dans plusieurs groupes suit les règles les plus larges ; la pause bloque tout.
+ * Ces règles ne s'appliquent que dans l'appli, pas sur lichess.org.
  */
 export type Perimeter = {
   me: string;
-  selfPaused: boolean;
-  /** Copains (ids Lichess) avec leur état de pause global. */
-  friends: Map<string, { paused: boolean }>;
-  clocks: readonly number[];
+  /** null : dans aucun groupe. */
+  self: Access | null;
+  friends: Map<string, Access>;
 };
 
-export async function getPerimeter(me: string): Promise<Perimeter> {
+export async function getPerimeter(me: string, at = new Date()): Promise<Perimeter> {
   const mine = await db
-    .select({ groupId: schema.members.groupId, paused: schema.members.paused })
+    .select({ groupId: schema.members.groupId, schoolId: schema.groups.schoolId })
     .from(schema.members)
+    .innerJoin(schema.groups, eq(schema.members.groupId, schema.groups.id))
     .where(eq(schema.members.lichessId, me));
+  if (mine.length === 0) return { me, self: null, friends: new Map() };
 
-  const friends = new Map<string, { paused: boolean }>();
-  const groupIds = mine.map((m) => m.groupId);
-  if (groupIds.length > 0) {
-    const friendIds = db
-      .selectDistinct({ id: schema.members.lichessId })
-      .from(schema.members)
-      .where(and(inArray(schema.members.groupId, groupIds), ne(schema.members.lichessId, me)));
-    const rows = await db
+  const schoolIds = [...new Set(mine.map((m) => m.schoolId))];
+  const [schools, ruleRows, memberRows] = await Promise.all([
+    db
+      .select({ id: schema.schools.id, timezone: schema.schools.timezone })
+      .from(schema.schools)
+      .where(inArray(schema.schools.id, schoolIds)),
+    db.select().from(schema.groupRules).where(inArray(schema.groupRules.schoolId, schoolIds)),
+    db
       .select({
         id: schema.members.lichessId,
-        paused: sql<boolean>`bool_or(${schema.members.paused})`,
+        groupId: schema.members.groupId,
+        paused: schema.members.paused,
+        schoolId: schema.groups.schoolId,
       })
       .from(schema.members)
-      .where(inArray(schema.members.lichessId, friendIds))
-      .groupBy(schema.members.lichessId);
-    for (const row of rows) friends.set(row.id, { paused: row.paused });
-  }
+      .innerJoin(schema.groups, eq(schema.members.groupId, schema.groups.id))
+      .where(inArray(schema.groups.schoolId, schoolIds)),
+  ]);
 
-  return { me, selfPaused: mine.some((m) => m.paused), friends, clocks: ALLOWED_CLOCKS };
+  const byGroup = new Map<string, Rule>();
+  const bySchool = new Map<string, Rule>();
+  for (const row of ruleRows) {
+    if (row.groupId) byGroup.set(row.groupId, toRule(row));
+    else bySchool.set(row.schoolId, toRule(row));
+  }
+  const timeZones = new Map(schools.map((s) => [s.id, s.timezone]));
+  return { me, ...computePerimeter(me, memberRows, { byGroup, bySchool, timeZones }, at) };
 }
 
-/** Peut-on jouer contre `id` (défi envoyé ou reçu) ? */
+/** Peut-on jouer contre `id` maintenant (défi envoyé ou reçu) ? */
 export function canPlayWith(p: Perimeter, id: string): boolean {
   const friend = p.friends.get(id);
-  return !p.selfPaused && friend !== undefined && !friend.paused;
+  return (
+    p.self !== null &&
+    !p.self.paused &&
+    p.self.now &&
+    friend !== undefined &&
+    !friend.paused &&
+    friend.now &&
+    sharedClocks(p.self, friend).length > 0
+  );
+}
+
+/** Cadences proposées contre `id` : celles que les deux élèves ont le droit de jouer. */
+export function clocksWith(p: Perimeter, id: string): number[] {
+  const friend = p.friends.get(id);
+  return p.self && friend ? sharedClocks(p.self, friend) : [];
 }
 
 /** Raison de refuser un défi reçu, ou null s'il est acceptable. */
 export function declineReasonFor(p: Perimeter, c: Challenge): DeclineReason | null {
-  if (!canPlayWith(p, c.challenger.id)) return "generic";
+  const friend = p.friends.get(c.challenger.id);
+  if (!p.self || p.self.paused || !friend || friend.paused) return "generic";
+  if (!p.self.now || !friend.now) return "later";
   if (c.variant !== "standard") return "standard";
   if (c.rated) return "casual";
-  if (!c.clock || !p.clocks.includes(c.clock.limit / 60)) return "timeControl";
+  if (!c.clock || !clocksWith(p, c.challenger.id).includes(c.clock.limit / 60)) return "timeControl";
   return null;
 }

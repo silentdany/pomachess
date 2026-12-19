@@ -2,13 +2,14 @@ import type { NextRequest } from "next/server";
 
 import {
   declineChallenge,
+  type DeclineReason,
   isRecord,
   LichessError,
   parseChallenge,
   streamNdjson,
 } from "@/lib/lichess";
 import { type LiveEvent, NDJSON_HEADERS } from "@/lib/live";
-import { declineReasonFor, getPerimeter, type Perimeter } from "@/lib/perimeter";
+import { declineReasonFor, getPerimeter } from "@/lib/perimeter";
 import { getSession, type Session } from "@/lib/session";
 
 // Relais du flux d'événements Lichess (/api/stream/event) vers le navigateur.
@@ -23,14 +24,21 @@ export const maxDuration = 300;
 const LIFETIME_MS = 270_000;
 const KEEPALIVE_MS = 15_000;
 
-async function translate(ev: unknown, session: Session, perimeter: Perimeter): Promise<LiveEvent | null> {
+async function translate(ev: unknown, session: Session): Promise<LiveEvent | null> {
   if (!isRecord(ev)) return null;
   switch (ev.type) {
     case "challenge": {
       const c = parseChallenge(ev.challenge);
       // Défis envoyés par l'élève : suivis par /api/defi, pas ici.
       if (!c || c.challenger.id === session.id || c.status !== "created") return null;
-      const reason = declineReasonFor(perimeter, c);
+      // Périmètre relu à chaque défi : les horaires et les groupes changent pendant le flux.
+      let reason: DeclineReason | null;
+      try {
+        reason = declineReasonFor(await getPerimeter(session.id), c);
+      } catch (error) {
+        console.error("Périmètre illisible, défi refusé :", error instanceof Error ? error.message : "inconnue");
+        reason = "generic";
+      }
       if (reason) {
         try {
           await declineChallenge(session.token, c.id, reason);
@@ -60,7 +68,6 @@ async function translate(ev: unknown, session: Session, perimeter: Perimeter): P
 export async function GET(request: NextRequest) {
   const session = await getSession();
   if (!session) return new Response(null, { status: 401 });
-  const perimeter = await getPerimeter(session.id);
 
   const upstream = new AbortController();
   const stopUpstream = () => upstream.abort();
@@ -89,7 +96,7 @@ export async function GET(request: NextRequest) {
           token: session.token,
           signal: upstream.signal,
         })) {
-          send(await translate(ev, session, perimeter));
+          send(await translate(ev, session));
         }
       } catch (error) {
         if (upstream.signal.aborted) {

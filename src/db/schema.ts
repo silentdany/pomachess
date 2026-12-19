@@ -18,6 +18,8 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import { CLOCKS } from "../lib/rules";
+
 export const staffRole = pgEnum("staff_role", ["teacher", "co_teacher"]);
 export const ruleScope = pgEnum("rule_scope", ["group", "school"]);
 export const eventKind = pgEnum("event_kind", ["round", "swiss"]);
@@ -29,7 +31,7 @@ export const eventStatus = pgEnum("event_status", [
 ]);
 
 /** Cadences proposées, en minutes. Toutes passent par la Board API (rapide ou classique). */
-export const ALLOWED_CLOCKS = [10, 15, 30] as const;
+export const ALLOWED_CLOCKS = CLOCKS;
 
 // Id Lichess = pseudo en minuscules (2 à 30 caractères, lettres, chiffres, _ et -).
 const lichessIdCheck = (name: string, column: AnyPgColumn) =>
@@ -109,6 +111,9 @@ export const groupRules = pgTable(
     playFrom: time("play_from"),
     playUntil: time("play_until"),
     weekend: boolean("weekend").notNull().default(false),
+    // « Qui peut-on défier ? » : false = seulement son groupe, true = toute l'école
+    // (tous les élèves dont un groupe est lui aussi ouvert à l'école).
+    openToSchool: boolean("open_to_school").notNull().default(false),
   },
   (t) => [
     check(

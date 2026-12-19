@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { isSameOrigin } from "@/lib/http";
 import { challengeStream, isRecord, LichessError, parseChallenge } from "@/lib/lichess";
 import { type ChallengeStreamEvent, NDJSON_HEADERS } from "@/lib/live";
-import { canPlayWith, getPerimeter } from "@/lib/perimeter";
+import { canPlayWith, clocksWith, getPerimeter } from "@/lib/perimeter";
 import { getSession } from "@/lib/session";
 
 // Envoie un défi et garde la connexion ouverte (keepAliveStream) tant que l'élève
@@ -28,7 +28,8 @@ export async function POST(request: NextRequest) {
   const minutes = isRecord(input) && typeof input.minutes === "number" ? input.minutes : 0;
 
   const perimeter = await getPerimeter(session.id);
-  if (!canPlayWith(perimeter, opponent) || !perimeter.clocks.includes(minutes)) {
+  // Règles des deux élèves : périmètre, pause, horaires et cadences communes.
+  if (!canPlayWith(perimeter, opponent) || !clocksWith(perimeter, opponent).includes(minutes)) {
     return new Response(null, { status: 403 });
   }
 

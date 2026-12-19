@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { db, schema } from "@/db";
-import { ALLOWED_CLOCKS } from "@/db/schema";
+import { CLOCKS as ALLOWED_CLOCKS } from "@/lib/rules";
 import { answerTeamRequest, getTeamMembers, LichessError } from "@/lib/lichess";
 import { groupOfSchool, type StaffContext, staffForAction } from "@/lib/staff";
 
@@ -173,7 +173,13 @@ export async function mettreEnPause(groupId: string, lichessId: string, paused: 
 
 // ---------- Règles ----------
 
-type RuleValues = { clocks: number[]; playFrom: string | null; playUntil: string | null; weekend: boolean };
+type RuleValues = {
+  clocks: number[];
+  playFrom: string | null;
+  playUntil: string | null;
+  weekend: boolean;
+  openToSchool: boolean;
+};
 
 function readRule(formData: FormData): RuleValues | string {
   const allowed: readonly number[] = ALLOWED_CLOCKS;
@@ -191,6 +197,7 @@ function readRule(formData: FormData): RuleValues | string {
     playFrom: limited ? playFrom : null,
     playUntil: limited ? playUntil : null,
     weekend: formData.get("weekend") === "on",
+    openToSchool: formData.get("ouvert") === "ecole",
   };
 }
 

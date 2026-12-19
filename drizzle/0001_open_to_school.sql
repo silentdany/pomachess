@@ -1,0 +1,1 @@
+ALTER TABLE "group_rules" ADD COLUMN "open_to_school" boolean DEFAULT false NOT NULL;

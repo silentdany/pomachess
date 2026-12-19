@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { type ChallengeStreamEvent, type LiveEvent, readNdjson } from "@/lib/live";
 
@@ -15,8 +15,32 @@ type Outgoing = { to: string; minutes: number; id?: string; abort: AbortControll
 
 const STATUS_POLL_MS = 15_000;
 
-export function ClasseLive({ friendIds, clocks }: { friendIds: string[]; clocks: readonly number[] }) {
+/** Un copain, avec les cadences qu'on peut jouer ensemble et s'il peut jouer maintenant. */
+export type Friend = { id: string; clocks: number[]; available: boolean };
+
+export function ClasseLive({
+  friends,
+  canPlayNow,
+  windows,
+  refreshMs,
+}: {
+  friends: Friend[];
+  canPlayNow: boolean;
+  windows: string[];
+  refreshMs: number;
+}) {
   const router = useRouter();
+  // Clé stable : un nouveau rendu serveur ne relance pas la lecture des statuts.
+  const idsKey = friends.map((f) => f.id).join(",");
+  const friendIds = useMemo(() => (idsKey ? idsKey.split(",") : []), [idsKey]);
+
+  // Les règles (horaires) sont calculées côté serveur : on redemande la page de temps en temps.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, refreshMs);
+    return () => window.clearInterval(timer);
+  }, [router, refreshMs]);
   const [statuses, setStatuses] = useState<Record<string, Status>>({});
   const [incoming, setIncoming] = useState<Incoming[]>([]);
   const [outgoing, setOutgoing] = useState<Outgoing | null>(null);
@@ -191,19 +215,29 @@ export function ClasseLive({ friendIds, clocks }: { friendIds: string[]; clocks:
         </p>
       )}
 
+      {!canPlayNow && (
+        <div className={styles.note} role="status">
+          <p>
+            <strong>Ce n&apos;est pas l&apos;heure de jouer.</strong>
+          </p>
+          {windows.length > 0 && <p>Tu peux jouer {windows.join(" ou ")}.</p>}
+        </div>
+      )}
+
       <section aria-labelledby="copains">
         <h2 id="copains" className={styles.subtitle}>
           Mes copains
           {!live && <span className={styles.offline}> · connexion…</span>}
         </h2>
-        {friendIds.length === 0 ? (
+        {friends.length === 0 ? (
           <p className={styles.note}>Pas encore de copains. Ton maître va t&apos;ajouter à un groupe.</p>
         ) : (
           <ul className={styles.grid}>
-            {friendIds.map((id) => {
+            {friends.map(({ id, clocks, available }) => {
               const s = statuses[id];
               const state = !s ? "inconnu" : s.playing ? "partie" : s.online ? "en-ligne" : "hors-ligne";
-              const canChallenge = state === "en-ligne" && !outgoing && live;
+              const allowed = canPlayNow && available && clocks.length > 0;
+              const canChallenge = allowed && state === "en-ligne" && !outgoing && live;
               return (
                 <li key={id} className={styles.friend}>
                   <div className={styles.friendHead}>
@@ -213,6 +247,7 @@ export function ClasseLive({ friendIds, clocks }: { friendIds: string[]; clocks:
                     <div>
                       <div className={styles.name}>{nameOf(id)}</div>
                       <StatusLabel state={state} />
+                      {canPlayNow && !allowed && <div className={styles.offline}>Pas maintenant</div>}
                     </div>
                   </div>
                   {picking === id ? (
