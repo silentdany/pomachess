@@ -1,0 +1,130 @@
+# Échecs en classe
+
+Plateforme d'échecs pour les élèves d'une école primaire. Les enfants jouent chez eux, entre copains de l'école, sous la responsabilité de leurs parents. Le maître organise des groupes, des règles et des tournois.
+
+L'appli est une couche "classe" par-dessus Lichess. Lichess garde les comptes, les parties et la modération. Nous, on gère seulement les groupes, les règles et l'interface.
+
+Maquettes : https://claude.ai/artifact/FDGRecNi4FduN2uHGvNeDi
+- Page "Écrans élèves" : Ma classe, Partie
+- Page "Espace maître" : Tableau de bord, Groupe, Événement
+
+## Règles non négociables
+
+1. **Aucune communication entre utilisateurs.** Pas de chat, pas de messages, pas de commentaires, aucun champ texte libre côté élève. La Board API expose le chat : ne jamais l'implémenter.
+2. **Aucune donnée personnelle chez nous.** On stocke uniquement des identifiants Lichess (pseudos), des noms de groupes et des réglages. Jamais de prénom, d'email, d'âge, de partie ni d'historique de coups. Le lien pseudo vers vrai élève reste chez le maître, hors appli.
+3. **Pas de tokens Lichess en base.** Le token vit dans un cookie httpOnly chiffré, côté navigateur. Jamais en clair dans les logs.
+4. **Pas d'aide moteur pendant une partie.** Le fair-play Lichess l'interdit. Stockfish uniquement en analyse après la partie, et seulement si on l'ajoute plus tard.
+5. **Pas de classement visible par les élèves.** Les élèves voient leur progression et l'objectif commun de la classe. Les classements de tournoi sont réservés aux maîtres.
+6. **Hébergement en UE.** Neon en région Frankfurt, Vercel en région `fra1` pour les fonctions.
+
+## Architecture
+
+### Lichess
+
+- **Comptes élèves** : créés par le maître via Lichess Classes, avec le kid mode. On ne crée jamais de compte.
+- **Connexion** : OAuth Lichess en PKCE. Le serveur vérifie le token avec `GET /api/account` et récupère l'id Lichess. C'est notre seule identité.
+- **Scopes** : demander le minimum par rôle. Élève : `board:play`, `challenge:read`, `challenge:write`. Maître : en plus `team:read`, `team:lead` (ou équivalent) et `challenge:bulk`. Vérifier les noms exacts dans la doc avant d'implémenter.
+- **Club de l'école** : une équipe Lichess fermée. Roster via l'API Teams (membres, demandes d'adhésion, retrait).
+- **Défis** : `POST /api/challenge/{username}` entre membres autorisés. Le flux `GET /api/stream/event` reçoit les défis entrants et les débuts de partie.
+- **Filtrage des défis** : quand l'appli est ouverte, refuser automatiquement (`POST /api/challenge/{id}/decline`) tout défi venant d'un joueur hors du périmètre autorisé. Ça ne protège que si l'appli est ouverte : le dire dans la doc parents.
+- **Jeu** : Board API. `GET /api/board/game/stream/{id}` pour l'état, `POST /api/board/game/{id}/move/{uci}` pour jouer, plus abandon et nulle.
+- **Cadences** : la Board API accepte rapide, classique et correspondance. Le blitz passe seulement pour les défis directs, contre l'IA et en bulk pairing. Cadences proposées : 10 et 15 min (défis directs), 30 min.
+- **Rondes et tournois** : bulk pairing pour une ronde lancée par le maître (API en alpha, isoler le code). Tournois suisses via l'API Swiss, rattachés à l'équipe.
+- **Rate limit** : une seule requête à la fois par token. Sur un 429, attendre une minute avant de réessayer. Prévoir une file côté client.
+
+### À vérifier dès le début
+
+- Existe-t-il une API pour lire une Lichess Class ? Sinon, l'équipe Lichess reste la source du roster.
+- Le kid mode bloque-t-il bien le chat et le forum d'une équipe ? Un compte en kid mode peut-il rejoindre une équipe ?
+- Noms exacts des scopes OAuth et conditions d'accès au bulk pairing.
+
+## Stack
+
+- Next.js (App Router), TypeScript strict
+- Déploiement Vercel, région `fra1`
+- Neon Postgres (Frankfurt), driver `@neondatabase/serverless`, ORM Drizzle
+- Une branche Neon par PR pour tester les migrations
+- Plateau : `chessground` (GPL-3, donc le repo sera open source) et `chess.js` pour les règles côté client
+- Pas de librairie UI lourde. CSS simple avec des variables.
+- Node 24 (`.nvmrc`). Dans WSL, charger nvm avant npm : `source ~/.nvm/nvm.sh && nvm use`.
+
+@AGENTS.md
+
+## Base de données
+
+```
+schools       id, name, lichess_team_id, timezone, created_at
+staff         lichess_id, school_id, role ('teacher' | 'co_teacher')
+groups        id, school_id, name, slot_label
+members       lichess_id, group_id, paused (bool), joined_at
+group_rules   id, school_id, group_id (null si scope 'school'), scope ('group' | 'school'),
+              clocks (int[] minutes), play_from (time), play_until (time), weekend (bool)
+events        id, school_id, kind ('round' | 'swiss'), lichess_id, status, created_at
+```
+
+Source de vérité : `src/db/schema.ts`. Migrations dans `drizzle/`, générées par `npm run db:generate`, jamais écrites à la main.
+
+- `lichess_id` est toujours l'id Lichess en minuscules (contrainte en base).
+- `timezone` : les horaires `play_from` / `play_until` sont en heure locale de l'école.
+- `group_rules` : une règle par groupe, au plus une règle d'école. Horaires nuls = pas de limite. `clocks` limité à 10, 15 et 30.
+- L'historique des parties (« Mes parties ») se lit en direct sur Lichess et n'est jamais stocké.
+
+Un élève peut appartenir à plusieurs groupes. Les règles appliquées sont les plus permissives de ses groupes, sauf `paused` qui bloque tout.
+
+Les règles sont appliquées dans notre appli : liste des copains visibles, boutons de défi, cadences proposées, refus automatique hors horaires. Elles ne s'appliquent pas sur lichess.org directement.
+
+## Écrans
+
+### Élève (tablette d'abord, puis téléphone)
+
+1. **Connexion** : un seul bouton "Entrer avec Lichess".
+2. **Ma classe** : bannière de défi reçu (Jouer / Pas maintenant), grille des copains autorisés avec statut (en ligne, en partie, hors ligne) et bouton Défier, objectif commun de la classe.
+3. **Défi reçu** : plein écran, Oui ou Pas maintenant.
+4. **Partie** : plateau, adversaire et pendules, rappel du dernier coup, Proposer nulle et Abandonner (avec confirmation). Mention "Pas de messages pendant les parties."
+5. **Fin de partie** : résultat, petite fête en cas de victoire, message doux en cas de défaite, Rejouer.
+6. **Mes parties** : historique simple, revue coup par coup.
+
+### Maître (ordinateur, responsive)
+
+1. **Tableau de bord** : chiffres de la semaine, groupes avec activité, demandes d'adhésion, élèves qui décrochent, prochain événement.
+2. **Groupe** : tableau des élèves (parties sur 7 jours, dernière partie, statut, pause / réactiver) et règles du groupe.
+3. **Événement** : appariements de la ronde, résultats en direct, classement provisoire (maîtres seulement).
+
+## Design
+
+- Police : Lexend (Google Fonts). Pièces : Noto Sans Symbols 2, ou les pièces SVG de chessground.
+- Couleurs :
+  - fond crème `#FBF6EC`, cartes `#FFFFFF`, bordures `#E8DFCC`
+  - vert principal `#1F4D3A`, texte `#1B2A22`, texte secondaire `#56665D`
+  - accent jaune `#F2B33D` (actions, pendule active, défi reçu)
+  - échiquier : cases claires `#EFE3C8`, foncées `#527C57`, dernier coup `#F3D98A` / `#BFA548`, pièce sélectionnée `#F2C14E`
+- Statuts lisibles sans la couleur : rond plein (en ligne), carré (en partie), rond vide (hors ligne), toujours avec le texte.
+- Cibles tactiles de 44 px minimum. Boutons principaux de 46 à 56 px.
+- Contraste texte 4.5:1 minimum.
+- Respecter `prefers-reduced-motion` pour les animations de fin de partie.
+
+## Ton et textes
+
+- Interface en français, tutoiement côté élève, vouvoiement côté parents.
+- Phrases très courtes. Un ou deux mots par bouton. Les plus jeunes lisent mal : préférer les icônes et les gros boutons.
+- Côté maître, ton simple et direct.
+
+## Ordre de travail
+
+1. Repo Next.js, Drizzle, connexion Neon, première migration.
+2. OAuth Lichess en PKCE, session, page "Ma classe" avec la liste brute des membres de l'équipe.
+3. Défis entre deux comptes de test, flux d'événements, refus automatique hors périmètre.
+4. Plateau chessground branché sur la Board API, partie complète de bout en bout.
+5. Espace maître : groupes, membres, règles.
+6. Application des règles côté élève (visibilité, cadences, horaires, pause).
+7. Rondes en bulk pairing, puis tournoi suisse.
+8. Fin de partie, Mes parties, objectif de classe.
+
+Tester avec deux ou trois comptes Lichess de test créés par Dany, jamais avec des comptes d'élèves.
+
+## Hors périmètre pour la V1
+
+- Chat ou réactions de toute sorte
+- Notifications push
+- Analyse moteur
+- Application mobile native (le web responsive suffit)
