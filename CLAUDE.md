@@ -28,6 +28,7 @@ Maquettes : https://claude.ai/artifact/FDGRecNi4FduN2uHGvNeDi
 - **User-Agent** : obligatoire sur chaque appel à Lichess.
 - **Club de l'école** : une équipe Lichess fermée. Roster via l'API Teams (membres, demandes d'adhésion, retrait).
 - **Liste des copains (décidé)** : la liste des membres d'une équipe fermée est privée (401 sans `team:read`, vérifié sur l'équipe de test `pomarez`). Les élèves ne lisent donc jamais le roster Lichess : leur grille vient de nos tables `groups` / `members`, remplies par le maître. Pas de `team:read` côté élève. Seul le maître lit le roster Lichess.
+- **Demandes d'adhésion** : `GET /api/team/{id}/requests` (`team:read`), accepter ou refuser par `POST .../request/{userId}/accept|decline` (`team:lead`). Une demande porte un champ `message` en texte libre écrit par l'enfant : on ne le lit ni ne l'affiche jamais (règle 1). Le maître n'ajoute à un groupe que des membres du club (vérifié côté serveur).
 - **Défis** : `POST /api/challenge/{username}` entre membres autorisés. Le flux `GET /api/stream/event` reçoit les défis entrants et les débuts de partie.
 - **Flux (vérifié)** : un seul `stream/event` actif par token (en ouvrir un ferme l'autre) ; à l'ouverture, Lichess renvoie tous les défis et parties en cours ; keep-alive toutes les 7 s. Notre route `/api/evenements` relaie ce flux (le token reste côté serveur) et se ferme avant la limite de durée Vercel ; le client rouvre aussitôt. Un défi créé sans `keepAliveStream` expire en 20 s : `/api/defi` garde la connexion ouverte pendant l'attente. L'id de la partie est celui du défi.
 - **Filtrage des défis** : quand l'appli est ouverte, refuser automatiquement (`POST /api/challenge/{id}/decline`) tout défi venant d'un joueur hors du périmètre autorisé. Ça ne protège que si l'appli est ouverte : le dire dans la doc parents.
@@ -72,6 +73,7 @@ Source de vérité : `src/db/schema.ts`. Migrations dans `drizzle/`, générées
 - `lichess_id` est toujours l'id Lichess en minuscules (contrainte en base).
 - `timezone` : les horaires `play_from` / `play_until` sont en heure locale de l'école.
 - `group_rules` : une règle par groupe, au plus une règle d'école. Horaires nuls = pas de limite. `clocks` limité à 10, 15 et 30.
+- Un groupe sans règle propre suit la règle d'école. Sans règle d'école non plus : toutes les cadences, à toute heure, week-end compris (`NO_RULE` dans `src/lib/groups.ts`).
 - L'historique des parties (« Mes parties ») se lit en direct sur Lichess et n'est jamais stocké.
 
 Un élève peut appartenir à plusieurs groupes. Les règles appliquées sont les plus permissives de ses groupes, sauf `paused` qui bloque tout.

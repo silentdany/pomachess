@@ -157,11 +157,6 @@ button:disabled {
   color: var(--text-2);
 }
 
-.you {
-  color: var(--text-2);
-  font-weight: 400;
-}
-
 .waiting {
   display: flex;
   flex-wrap: wrap;
@@ -219,26 +214,6 @@ button:disabled {
   display: grid;
   gap: 10px;
   margin-top: 8px;
-}
-
-.staffSection {
-  margin-top: 12px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
-}
-
-.roster {
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.roster li {
-  padding: 6px 12px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 999px;
 }
 
 @keyframes pop {

@@ -16,7 +16,9 @@ const ERREURS: Record<string, string> = {
 };
 
 export default async function Accueil({ searchParams }: PageProps<"/">) {
-  if (await getSession()) redirect("/classe");
+  const session = await getSession();
+  // /maitre renvoie lui-même vers /classe si le compte n'est pas maître.
+  if (session) redirect(session.space === "maitre" ? "/maitre" : "/classe");
 
   const { erreur } = await searchParams;
   const message = typeof erreur === "string" ? ERREURS[erreur] : undefined;

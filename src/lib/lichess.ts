@@ -208,6 +208,36 @@ export async function getTeamMembers(teamId: string, token: string): Promise<Tea
   );
 }
 
+/**
+ * Demandes d'adhésion en attente (scope team:read). Le champ `message` d'une
+ * demande est du texte libre écrit par l'enfant : il n'est jamais lu (règle 1).
+ */
+export type JoinRequest = { id: string; name: string; date: number | null };
+
+export async function getTeamRequests(teamId: string, token: string): Promise<JoinRequest[]> {
+  const data: unknown = JSON.parse(await call(`/api/team/${encodeURIComponent(teamId)}/requests`, { token }));
+  if (!Array.isArray(data)) return [];
+  return data.flatMap((r) => {
+    if (!isRecord(r) || !isRecord(r.user) || typeof r.user.id !== "string") return [];
+    const name = typeof r.user.username === "string" ? r.user.username : r.user.id;
+    const date = isRecord(r.request) && typeof r.request.date === "number" ? r.request.date : null;
+    return [{ id: r.user.id, name, date }];
+  });
+}
+
+/** Accepter ou refuser une demande d'adhésion (scope team:lead). */
+export async function answerTeamRequest(
+  teamId: string,
+  userId: string,
+  answer: "accept" | "decline",
+  token: string,
+): Promise<void> {
+  await call(`/api/team/${encodeURIComponent(teamId)}/request/${encodeURIComponent(userId)}/${answer}`, {
+    token,
+    method: "POST",
+  });
+}
+
 // ---------- Statuts ----------
 
 export type UserStatus = { id: string; name: string; online: boolean; playing: boolean };

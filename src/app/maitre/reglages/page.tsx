@@ -1,0 +1,56 @@
+import type { Metadata } from "next";
+
+import { getSchoolRule, NO_RULE } from "@/lib/groups";
+import { requireStaff } from "@/lib/staff";
+
+import { enregistrerReglesEcole } from "../actions";
+import { EntrerMaitre } from "../entrer-maitre";
+import styles from "../maitre.module.css";
+import { RuleFields, ruleKey } from "../rule-fields";
+import { StatusForm } from "../ui";
+
+export const metadata: Metadata = { title: "Réglages de l'école" };
+
+// Dépend de la session et de la base : rendu à la requête.
+export const instant = false;
+
+export default async function Reglages() {
+  const access = await requireStaff();
+  if (!access.ok) return <EntrerMaitre />;
+  const { ctx } = access;
+  const schoolRule = await getSchoolRule(ctx.school.id);
+  const rule = schoolRule ?? NO_RULE;
+
+  return (
+    <>
+      <header className={styles.header}>
+        <div>
+          <h1 className={styles.title}>Réglages de l&apos;école</h1>
+          <p className={styles.meta}>
+            {ctx.school.name} · fuseau {ctx.school.timezone}
+          </p>
+        </div>
+      </header>
+
+      <div className={styles.columns}>
+        <section aria-labelledby="regles-ecole" className={`${styles.card} ${styles.wide}`}>
+          <h2 id="regles-ecole" className={styles.cardTitle}>
+            Règles de l&apos;école
+          </h2>
+          <p className={styles.note}>
+            Elles valent pour tous les groupes qui n&apos;ont pas leurs propres règles.
+            {!schoolRule && " Pas encore de règle : toutes les cadences, à toute heure, week-end compris."}
+          </p>
+          <StatusForm key={ruleKey(rule) + String(schoolRule !== null)} action={enregistrerReglesEcole}>
+            <RuleFields rule={rule} />
+            <div>
+              <button type="submit" className={styles.primary}>
+                Enregistrer
+              </button>
+            </div>
+          </StatusForm>
+        </section>
+      </div>
+    </>
+  );
+}

@@ -39,7 +39,9 @@ export async function GET(request: NextRequest) {
       { token, id: account.id, username: account.username, space: pending.space },
       expiresIn,
     );
-    const response = NextResponse.redirect(new URL("/classe", request.nextUrl.origin));
+    // /maitre renvoie lui-même vers /classe si le compte n'est pas dans la table staff.
+    const home = pending.space === "maitre" ? "/maitre" : "/classe";
+    const response = NextResponse.redirect(new URL(home, request.nextUrl.origin));
     response.cookies.delete(OAUTH_COOKIE);
     response.cookies.set(cookie.name, cookie.value, cookie.options);
     return response;
