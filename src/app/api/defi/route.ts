@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { isSameOrigin } from "@/lib/http";
 import { challengeStream, isRecord, LichessError, parseChallenge } from "@/lib/lichess";
 import { type ChallengeStreamEvent, NDJSON_HEADERS } from "@/lib/live";
+import { myWhiteTable, setTableGame } from "@/lib/events";
 import { canPlayWith, clocksWith, getPerimeter } from "@/lib/perimeter";
 import { getSession } from "@/lib/session";
 
@@ -24,13 +25,24 @@ export async function POST(request: NextRequest) {
   if (!session) return new Response(null, { status: 401 });
 
   const input: unknown = await request.json().catch(() => null);
-  const opponent = isRecord(input) && typeof input.adversaire === "string" ? input.adversaire : "";
-  const minutes = isRecord(input) && typeof input.minutes === "number" ? input.minutes : 0;
+  let opponent = isRecord(input) && typeof input.adversaire === "string" ? input.adversaire : "";
+  let minutes = isRecord(input) && typeof input.minutes === "number" ? input.minutes : 0;
+  const roundId = isRecord(input) && typeof input.ronde === "string" ? input.ronde : null;
 
-  const perimeter = await getPerimeter(session.id);
-  // Règles des deux élèves : périmètre, pause, horaires et cadences communes.
-  if (!canPlayWith(perimeter, opponent) || !clocksWith(perimeter, opponent).includes(minutes)) {
-    return new Response(null, { status: 403 });
+  // Défi de ronde : l'adversaire et la cadence viennent de la table, l'élève a les Blancs.
+  let table: { eventId: string; board: number } | null = null;
+  if (roundId) {
+    const mine = await myWhiteTable(session.id, roundId);
+    if (!mine) return new Response(null, { status: 403 });
+    opponent = mine.opponent;
+    minutes = mine.minutes;
+    table = { eventId: roundId, board: mine.board };
+  } else {
+    const perimeter = await getPerimeter(session.id);
+    // Règles des deux élèves : périmètre, pause, horaires et cadences communes.
+    if (!canPlayWith(perimeter, opponent) || !clocksWith(perimeter, opponent).includes(minutes)) {
+      return new Response(null, { status: 403 });
+    }
   }
 
   const upstream = new AbortController();
@@ -49,13 +61,18 @@ export async function POST(request: NextRequest) {
       };
       let ended = false;
       try {
-        for await (const msg of challengeStream(session.token, opponent, minutes, upstream.signal)) {
+        const color = table ? "white" : "random";
+        for await (const msg of challengeStream(session.token, opponent, minutes, upstream.signal, color)) {
           if (isRecord(msg) && typeof msg.done === "string") {
             send({ type: "defi-fin", etat: DONE[msg.done] ?? "expire" });
             ended = true;
           } else {
             const created = parseChallenge(isRecord(msg) && isRecord(msg.challenge) ? msg.challenge : msg);
-            if (created) send({ type: "defi-cree", id: created.id });
+            if (created) {
+              // L'id de la partie est celui du défi : la table le garde pour les résultats.
+              if (table) await setTableGame(table.eventId, table.board, created.id);
+              send({ type: "defi-cree", id: created.id });
+            }
           }
         }
         if (!ended) send({ type: "defi-fin", etat: "expire" });

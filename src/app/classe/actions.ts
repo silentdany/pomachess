@@ -5,9 +5,11 @@ import {
   cancelChallenge,
   declineChallenge,
   LichessError,
+  joinSwiss,
   showChallenge,
+  withdrawSwiss,
 } from "@/lib/lichess";
-import { declineReasonFor, getPerimeter } from "@/lib/perimeter";
+import { challengeVerdict, studentEvents } from "@/lib/events";
 import { getSession } from "@/lib/session";
 
 export type ActionResult = { ok: true } | { ok: false; message: string };
@@ -33,7 +35,7 @@ export async function accepterDefi(id: string): Promise<ActionResult> {
     if (!challenge || challenge.destUser?.id !== session.id || challenge.status !== "created") {
       return { ok: false, message: "Ce défi n'existe plus." };
     }
-    const reason = declineReasonFor(await getPerimeter(session.id), challenge);
+    const { reason } = await challengeVerdict(session.id, challenge);
     if (reason) {
       await declineChallenge(session.token, id, reason);
       return {
@@ -71,5 +73,51 @@ export async function annulerDefi(id: string): Promise<ActionResult> {
     return { ok: true };
   } catch (error) {
     return failure(error, "Ça n'a pas marché. Réessaie.");
+  }
+}
+
+// ---------- Tournoi suisse ----------
+
+async function mySwiss(eventId: string) {
+  const session = await getSession();
+  if (!session) return null;
+  const { swiss } = await studentEvents(session.id);
+  const event = swiss.find((s) => s.eventId === eventId);
+  return event ? { session, event } : null;
+}
+
+function swissFailure(error: unknown): ActionResult {
+  if (error instanceof LichessError) {
+    console.error("Tournoi :", error.message);
+    if (error.rateLimited) return { ok: false, message: "Lichess est occupé. Réessaie dans une minute." };
+    // Token d'avant l'ajout du scope tournament:write.
+    if (error.status === 401 || error.status === 403) {
+      return { ok: false, message: "Clique sur « Sortir », puis reviens : il faut te reconnecter." };
+    }
+  }
+  return { ok: false, message: "Ça n'a pas marché. Réessaie." };
+}
+
+/** « Participer » au tournoi suisse ouvert à un de ses groupes. */
+export async function rejoindreTournoi(eventId: string): Promise<ActionResult> {
+  const found = await mySwiss(eventId);
+  if (!found) return { ok: false, message: "Ce tournoi n'est pas pour toi." };
+  try {
+    await joinSwiss(found.session.token, found.event.lichessId);
+    return { ok: true };
+  } catch (error) {
+    return swissFailure(error);
+  }
+}
+
+/** « Je m'arrête » : quitte un tournoi pas encore commencé, ou fait une pause. */
+export async function quitterTournoi(eventId: string): Promise<ActionResult> {
+  const found = await mySwiss(eventId);
+  if (!found) return { ok: false, message: "Ce tournoi n'est pas pour toi." };
+  try {
+    await withdrawSwiss(found.session.token, found.event.lichessId);
+    return { ok: true };
+  } catch (error) {
+    return swissFailure(error);
   }
 }

@@ -15,6 +15,13 @@
       "when": 1797707466561,
       "tag": "0001_open_to_school",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797708507395,
+      "tag": "0002_events",
+      "breakpoints": true
     }
   ]
 }

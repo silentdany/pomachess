@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { listEvents } from "@/lib/events";
 import { groupedIds, listGroups } from "@/lib/groups";
 import { readClub, requireStaff } from "@/lib/staff";
 
@@ -19,11 +20,13 @@ export default async function TableauDeBord() {
   if (!access.ok) return <EntrerMaitre />;
   const { ctx } = access;
 
-  const [groups, placed, club] = await Promise.all([
+  const [groups, placed, club, events] = await Promise.all([
     listGroups(ctx.school.id),
     groupedIds(ctx.school.id),
     readClub(ctx, true),
+    listEvents(ctx.school.id),
   ]);
+  const upcoming = events.filter((e) => e.status === "planned" || e.status === "running");
   const withoutGroup = club.kind === "ok" ? club.members.filter((m) => !placed.has(m.id) && m.id !== ctx.session.id) : [];
   const requests = club.kind === "ok" ? club.requests : [];
 
@@ -107,6 +110,29 @@ export default async function TableauDeBord() {
         </section>
 
         <div className={styles.narrow}>
+          <section aria-labelledby="evenements" className={styles.card}>
+            <h2 id="evenements" className={styles.cardTitle}>
+              Événements
+            </h2>
+            {upcoming.length === 0 ? (
+              <p className={styles.muted}>Aucun événement prévu.</p>
+            ) : (
+              <ul className={styles.groupList}>
+                {upcoming.map((e) => (
+                  <li key={e.id}>
+                    <Link href={`/maitre/evenements/${e.id}`} className={styles.groupLink}>
+                      <span className={styles.groupName}>{e.name}</span>
+                      <span className={styles.small}>{e.status === "running" ? "En cours" : "Prévu"} ›</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className={styles.small}>
+              <Link href="/maitre/evenements">Lancer une ronde ou un tournoi</Link>
+            </p>
+          </section>
+
           <section aria-labelledby="demandes" className={styles.card}>
             <h2 id="demandes" className={styles.cardTitle}>
               Demandes d&apos;adhésion

@@ -23,7 +23,7 @@ Maquettes : https://claude.ai/artifact/FDGRecNi4FduN2uHGvNeDi
 
 - **Comptes élèves** : créés par le maître via Lichess Classes, avec le kid mode. On ne crée jamais de compte.
 - **Connexion** : OAuth Lichess en PKCE. Le serveur vérifie le token avec `GET /api/account` et récupère l'id Lichess. C'est notre seule identité.
-- **Scopes** (noms vérifiés dans la spec OpenAPI Lichess, voir `src/lib/lichess.ts`) : demander le minimum par espace. Élève : `board:play`, `challenge:read`, `challenge:write`. Maître : en plus `team:read`, `team:lead`, `challenge:bulk` et `tournament:write` (création des suisses). L'espace est choisi à la connexion (« Entrer avec Lichess » ou « Espace maître ») ; le droit maître vient seulement de la table `staff`.
+- **Scopes** (noms vérifiés dans la spec OpenAPI Lichess, voir `src/lib/lichess.ts`) : demander le minimum par espace. Élève : `board:play`, `challenge:read`, `challenge:write`, `tournament:write` (rejoindre ou quitter un suisse). Maître : en plus `team:read`, `team:lead`, `challenge:bulk` (inutilisé pour l'instant) et `tournament:write` (création des suisses). L'espace est choisi à la connexion (« Entrer avec Lichess » ou « Espace maître ») ; le droit maître vient seulement de la table `staff`.
 - **Session** : cookie `session` httpOnly, chiffré en AES-256-GCM (`SESSION_SECRET`), 30 jours au plus. Déconnexion = révocation du token (`DELETE /api/token`). Client OAuth non enregistré, `client_id` = `pomachess`, retour sur `/auth/callback`.
 - **User-Agent** : obligatoire sur chaque appel à Lichess.
 - **Club de l'école** : une équipe Lichess fermée. Roster via l'API Teams (membres, demandes d'adhésion, retrait).
@@ -34,15 +34,16 @@ Maquettes : https://claude.ai/artifact/FDGRecNi4FduN2uHGvNeDi
 - **Filtrage des défis** : quand l'appli est ouverte, refuser automatiquement (`POST /api/challenge/{id}/decline`) tout défi venant d'un joueur hors du périmètre autorisé. Ça ne protège que si l'appli est ouverte : le dire dans la doc parents.
 - **Jeu** : Board API. `GET /api/board/game/stream/{id}` pour l'état, `POST /api/board/game/{id}/move/{uci}` pour jouer, plus abandon et nulle.
 - **Flux de partie (vérifié dans la spec)** : la première ligne est toujours `gameFull`, donc on peut fermer et rouvrir sans rien perdre ; Lichess ferme le flux à la fin de la partie. Coups en UCI, roque parfois noté roi vers tour (`e1h1`). Pendules en millisecondes. Le flux contient des `chatLine` : notre relais `/api/partie/[id]/flux` les jette et ne transmet que les champs utiles au plateau. Il refuse aussi une partie contre un joueur hors du périmètre. Avant le premier coup de chacun : `abort` (partie annulée) au lieu d'abandonner. Si l'adversaire part, `opponentGone` donne le délai avant `claim-victory`.
-- **Cadences** : la Board API accepte rapide, classique et correspondance. Le blitz passe seulement pour les défis directs, contre l'IA et en bulk pairing. Cadences proposées : 10 et 15 min (défis directs), 30 min.
-- **Rondes et tournois** : bulk pairing pour une ronde lancée par le maître (API en alpha, isoler le code). Tournois suisses via l'API Swiss, rattachés à l'équipe.
+- **Cadences** : la Board API accepte rapide, classique et correspondance. Le blitz passe seulement pour les défis directs, contre l'IA et en bulk pairing (non utilisé). Cadences proposées : 10 et 15 min (défis directs), 30 min.
+- **Rondes (décidé)** : le bulk pairing exige le token OAuth de chaque joueur, envoyés ensemble par le serveur : impossible sans stocker les tokens (règle 3). Une ronde est donc une série de défis directs. Le maître coche les élèves présents, l'appli tire les paires au hasard et garde les tables (`event_pairings` : pseudos et id de partie, rien d'autre). Sur « Ma classe », les Blancs lancent le défi (`/api/defi` avec `ronde`), les Noirs l'acceptent. Un défi de ronde passe outre le périmètre et les horaires. Les deux élèves doivent avoir l'appli ouverte. Résultats lus en direct (`POST /api/games/export/_ids`, sans token, parties en cours comprises), jamais stockés. Une seule ronde en cours par école.
+- **Tournois suisses** : créés par le maître sur Lichess dans l'équipe, sans chat (`chatFor=0`), non classés, réservés aux élèves des groupes choisis hors pause (`conditions.allowList`). Chaque élève rejoint ou quitte (`/join`, `/withdraw`) avec son propre token depuis « Ma classe ». Les parties démarrent seules et arrivent par `stream/event`. Le relais de partie accepte un adversaire hors périmètre s'il vient d'un événement de l'école (table de ronde, ou `tournamentId` d'un suisse de ses groupes). Le classement (`/api/swiss/{id}/results`) n'est affiché qu'aux maîtres.
 - **Rate limit** : une seule requête à la fois par token. Sur un 429, attendre une minute avant de réessayer. Prévoir une file côté client. Côté serveur, `src/lib/lichess.ts` sérialise déjà les appels par token (dans un même processus seulement).
 
 ### À vérifier dès le début
 
 - Existe-t-il une API pour lire une Lichess Class ? Sinon, l'équipe Lichess reste la source du roster.
 - Le kid mode bloque-t-il bien le chat et le forum d'une équipe ? Un compte en kid mode peut-il rejoindre une équipe ?
-- Conditions d'accès au bulk pairing (les noms de scopes sont vérifiés).
+- Une partie de tournoi suisse se joue-t-elle bien par la Board API (rapide, donc en principe oui) ? `gameFull.tournamentId` porte-t-il l'id du suisse ?
 
 ## Stack
 
@@ -66,7 +67,10 @@ members       lichess_id, group_id, paused (bool), joined_at
 group_rules   id, school_id, group_id (null si scope 'school'), scope ('group' | 'school'),
               clocks (int[] minutes), play_from (time), play_until (time), weekend (bool),
               open_to_school (bool)
-events        id, school_id, kind ('round' | 'swiss'), lichess_id, status, created_at
+events        id, school_id, kind ('round' | 'swiss'), lichess_id (suisse seulement), name,
+              clock_minutes, starts_at, status, created_at
+event_groups  event_id, group_id                  (groupes invités à un suisse)
+event_pairings event_id, board, white, black (null = exempt), game_id
 ```
 
 Source de vérité : `src/db/schema.ts`. Migrations dans `drizzle/`, générées par `npm run db:generate`, jamais écrites à la main.
@@ -127,7 +131,7 @@ Les règles sont appliquées dans notre appli : liste des copains visibles, bout
 4. Plateau chessground branché sur la Board API, partie complète de bout en bout.
 5. Espace maître : groupes, membres, règles.
 6. Application des règles côté élève (visibilité, cadences, horaires, pause).
-7. Rondes en bulk pairing, puis tournoi suisse.
+7. Rondes (défis appariés par l'appli), puis tournoi suisse.
 8. Fin de partie, Mes parties, objectif de classe.
 
 Tester avec deux ou trois comptes Lichess de test créés par Dany, jamais avec des comptes d'élèves.

@@ -10,7 +10,8 @@ export type Space = "eleve" | "maitre";
 
 /** Scopes OAuth minimaux par espace. Noms vérifiés dans la spec OpenAPI de Lichess. */
 export const SCOPES: Record<Space, string[]> = {
-  eleve: ["board:play", "challenge:read", "challenge:write"],
+  // tournament:write : rejoindre ou quitter un tournoi suisse de l'école.
+  eleve: ["board:play", "challenge:read", "challenge:write", "tournament:write"],
   maitre: [
     "board:play",
     "challenge:read",
@@ -60,15 +61,23 @@ type Init = {
   token?: string;
   method?: "GET" | "POST" | "DELETE";
   body?: URLSearchParams;
+  /** Corps en texte brut (text/plain), à la place de `body`. */
+  rawBody?: string;
   accept?: string;
 };
 
 /** Appelle Lichess et renvoie le corps en texte. Le corps est lu en entier avant de libérer la file. */
-async function call(path: string, { token, method = "GET", body, accept = "application/json" }: Init) {
+async function call(path: string, { token, method = "GET", body, rawBody, accept = "application/json" }: Init) {
   return oneAtATime(token ?? "anonyme", async () => {
     const headers: Record<string, string> = { "User-Agent": USER_AGENT, Accept: accept };
     if (token) headers.Authorization = `Bearer ${token}`;
-    const res = await fetch(`${LICHESS_URL}${path}`, { method, headers, body, cache: "no-store" });
+    if (rawBody !== undefined) headers["Content-Type"] = "text/plain";
+    const res = await fetch(`${LICHESS_URL}${path}`, {
+      method,
+      headers,
+      body: rawBody ?? body,
+      cache: "no-store",
+    });
     const text = await res.text();
     if (!res.ok) {
       // Le chemin seul : jamais le token ni les en-têtes.
@@ -309,6 +318,7 @@ export function challengeStream(
   username: string,
   minutes: number,
   signal: AbortSignal,
+  color: "random" | "white" = "random",
 ): AsyncGenerator<unknown> {
   return streamNdjson(`/api/challenge/${encodeURIComponent(username)}`, {
     token,
@@ -318,7 +328,7 @@ export function challengeStream(
       rated: "false",
       "clock.limit": String(minutes * 60),
       "clock.increment": "0",
-      color: "random",
+      color,
       variant: "standard",
       keepAliveStream: "true",
     }),
@@ -368,3 +378,107 @@ export const boardDraw = (token: string, gameId: string, answer: "yes" | "no") =
   boardPost(token, `${gameId}/draw/${answer}`);
 export const boardClaimVictory = (token: string, gameId: string) =>
   boardPost(token, `${gameId}/claim-victory`);
+
+// ---------- Parties (lecture) ----------
+
+/** Statut et vainqueur de parties, sans token (300 ids au plus). Les parties en cours sont incluses. */
+export async function exportGames(
+  ids: string[],
+  token?: string,
+): Promise<Map<string, { status: string; winner: "white" | "black" | null }>> {
+  const valid = [...new Set(ids.filter((id) => GAME_ID.test(id)))].slice(0, 300);
+  const out = new Map<string, { status: string; winner: "white" | "black" | null }>();
+  if (valid.length === 0) return out;
+  const query = new URLSearchParams({ moves: "false", tags: "false" });
+  const text = await call(`/api/games/export/_ids?${query}`, {
+    token,
+    method: "POST",
+    accept: "application/x-ndjson",
+    rawBody: valid.join(","),
+  });
+  for (const g of parseNdjson(text)) {
+    if (!isRecord(g) || typeof g.id !== "string" || typeof g.status !== "string") continue;
+    out.set(g.id, { status: g.status, winner: g.winner === "white" || g.winner === "black" ? g.winner : null });
+  }
+  return out;
+}
+
+// ---------- Tournois suisses ----------
+// Créés par le maître (tournament:write, chef de l'équipe), rejoints par chaque élève
+// avec son propre token. Toujours sans chat (chatFor=0) et non classés.
+
+export type SwissInfo = {
+  id: string;
+  name: string;
+  status: string;
+  round: number;
+  nbRounds: number;
+  nbPlayers: number;
+  nbOngoing: number;
+  nextRoundIn: number | null;
+};
+
+function parseSwiss(v: unknown): SwissInfo | null {
+  if (!isRecord(v) || typeof v.id !== "string") return null;
+  const num = (x: unknown) => (typeof x === "number" ? x : 0);
+  return {
+    id: v.id,
+    name: typeof v.name === "string" ? v.name : "",
+    status: typeof v.status === "string" ? v.status : "created",
+    round: num(v.round),
+    nbRounds: num(v.nbRounds),
+    nbPlayers: num(v.nbPlayers),
+    nbOngoing: num(v.nbOngoing),
+    nextRoundIn: isRecord(v.nextRound) && typeof v.nextRound.in === "number" ? v.nextRound.in : null,
+  };
+}
+
+export async function createSwiss(
+  token: string,
+  teamId: string,
+  params: { name: string; minutes: number; nbRounds: number; startsAt: number; roundInterval: number; allowList: string[] },
+): Promise<SwissInfo> {
+  const body = new URLSearchParams({
+    name: params.name,
+    "clock.limit": String(params.minutes * 60),
+    "clock.increment": "0",
+    nbRounds: String(params.nbRounds),
+    startsAt: String(params.startsAt),
+    roundInterval: String(params.roundInterval),
+    variant: "standard",
+    rated: "false",
+    chatFor: "0", // règle 1 : personne ne peut écrire
+    "conditions.allowList": params.allowList.join(","),
+  });
+  const swiss = parseSwiss(
+    JSON.parse(await call(`/api/swiss/new/${encodeURIComponent(teamId)}`, { token, method: "POST", body })),
+  );
+  if (!swiss) throw new LichessError(502, "Réponse de tournoi Lichess inattendue");
+  return swiss;
+}
+
+export async function getSwiss(id: string): Promise<SwissInfo | null> {
+  return parseSwiss(JSON.parse(await call(`/api/swiss/${encodeURIComponent(id)}`, {})));
+}
+
+export type SwissStanding = { rank: number; points: number; id: string; name: string };
+
+/** Classement (réservé aux maîtres, règle 5). Peut être incohérent pendant le tournoi. */
+export async function getSwissResults(id: string): Promise<SwissStanding[]> {
+  const text = await call(`/api/swiss/${encodeURIComponent(id)}/results`, { accept: "application/x-ndjson" });
+  return parseNdjson(text).flatMap((r) =>
+    isRecord(r) && typeof r.username === "string" && typeof r.rank === "number" && typeof r.points === "number"
+      ? [{ rank: r.rank, points: r.points, id: r.username.toLowerCase(), name: r.username }]
+      : [],
+  );
+}
+
+const swissPost = (token: string, id: string, action: string, body?: URLSearchParams) =>
+  call(`/api/swiss/${encodeURIComponent(id)}/${action}`, { token, method: "POST", body });
+
+export const joinSwiss = (token: string, id: string) => swissPost(token, id, "join").then(() => {});
+export const withdrawSwiss = (token: string, id: string) => swissPost(token, id, "withdraw").then(() => {});
+export const terminateSwiss = (token: string, id: string) => swissPost(token, id, "terminate").then(() => {});
+/** Lance la ronde suivante à `at` (ms) ; les rondes suivantes restent alors manuelles. */
+export const scheduleNextSwissRound = (token: string, id: string, at: number) =>
+  swissPost(token, id, "schedule-next-round", new URLSearchParams({ date: String(at) })).then(() => {});

@@ -3,7 +3,8 @@
 
 export type LiveEvent =
   | { type: "pret" }
-  | { type: "defi-recu"; id: string; de: { id: string; name: string }; minutes: number }
+  /** `ronde` : le défi de la ronde lancée par le maître. */
+  | { type: "defi-recu"; id: string; de: { id: string; name: string }; minutes: number; ronde: boolean }
   | { type: "defi-fini"; id: string; raison: "annule" | "refuse" }
   | { type: "partie"; gameId: string }
   | { type: "partie-finie"; gameId: string }

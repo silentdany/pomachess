@@ -100,6 +100,7 @@ export function ActionButton({
 
 const LINKS = [
   { href: "/maitre", label: "Tableau de bord", match: (p: string) => p === "/maitre" || p.startsWith("/maitre/groupes") },
+  { href: "/maitre/evenements", label: "Événements", match: (p: string) => p.startsWith("/maitre/evenements") },
   { href: "/maitre/reglages", label: "Réglages de l'école", match: (p: string) => p.startsWith("/maitre/reglages") },
   { href: "/classe", label: "Côté élève", match: () => false },
 ];

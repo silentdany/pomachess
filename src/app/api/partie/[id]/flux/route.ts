@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 
 import { GAME_ID, gameStream, isRecord, LichessError } from "@/lib/lichess";
 import { type Color, type GameEvent, NDJSON_HEADERS, type Player } from "@/lib/live";
+import { eventGameAllowed } from "@/lib/events";
 import { getPerimeter } from "@/lib/perimeter";
 import { getSession } from "@/lib/session";
 
@@ -67,8 +68,16 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/partie/[
             const color: Color | null =
               white?.id === session.id ? "white" : black?.id === session.id ? "black" : null;
             const opponent = color === "white" ? black : white;
-            // Seulement ses propres parties, contre un copain du périmètre.
-            if (!white || !black || !color || !opponent || !perimeter.friends.has(opponent.id)) {
+            // Seulement ses propres parties, contre un copain du périmètre ou dans un événement de l'école.
+            const allowed =
+              opponent !== null &&
+              (perimeter.friends.has(opponent.id) ||
+                (await eventGameAllowed(
+                  session.id,
+                  opponent.id,
+                  typeof ev.tournamentId === "string" ? ev.tournamentId : null,
+                )));
+            if (!white || !black || !color || !opponent || !allowed) {
               send({ type: "interdit" });
               raison = "terminee";
               break;

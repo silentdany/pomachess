@@ -142,13 +142,59 @@ export const events = pgTable(
       .notNull()
       .references(() => schools.id, { onDelete: "cascade" }),
     kind: eventKind("kind").notNull(),
-    // Id du bulk pairing ou du tournoi suisse côté Lichess, connu une fois créé.
+    // Id du tournoi suisse côté Lichess. Null pour une ronde (des défis directs).
     lichessId: text("lichess_id"),
+    name: text("name").notNull(),
+    clockMinutes: integer("clock_minutes").notNull(),
+    // Début prévu d'un tournoi suisse (pour l'annoncer sans appeler Lichess).
+    startsAt: timestamp("starts_at", { withTimezone: true }),
     status: eventStatus("status").notNull().default("planned"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     unique("events_kind_lichess_id").on(t.kind, t.lichessId),
     index("events_school_id").on(t.schoolId),
+    check("events_clock_allowed", sql`${t.clockMinutes} in (${sql.raw(ALLOWED_CLOCKS.join(","))})`),
+    check("events_swiss_has_id", sql`(${t.kind} = 'swiss') = (${t.lichessId} is not null)`),
+  ],
+);
+
+/** Groupes invités à un événement (un tournoi suisse est ouvert à leurs élèves). */
+export const eventGroups = pgTable(
+  "event_groups",
+  {
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.groupId] })],
+);
+
+/**
+ * Appariements d'une ronde : des pseudos et l'id de la partie Lichess, rien d'autre.
+ * Le résultat se lit en direct sur Lichess, il n'est jamais stocké (règle 2).
+ * `black` nul : exempt (nombre impair de joueurs).
+ */
+export const eventPairings = pgTable(
+  "event_pairings",
+  {
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    board: integer("board").notNull(),
+    white: text("white").notNull(),
+    black: text("black"),
+    gameId: text("game_id"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.eventId, t.board] }),
+    index("event_pairings_white").on(t.white),
+    index("event_pairings_black").on(t.black),
+    lichessIdCheck("event_pairings_white_format", t.white),
+    lichessIdCheck("event_pairings_black_format", t.black),
+    check("event_pairings_game_id_format", sql`${t.gameId} ~ '^[A-Za-z0-9]{8}$'`),
   ],
 );

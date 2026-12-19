@@ -9,7 +9,7 @@ import {
   streamNdjson,
 } from "@/lib/lichess";
 import { type LiveEvent, NDJSON_HEADERS } from "@/lib/live";
-import { declineReasonFor, getPerimeter } from "@/lib/perimeter";
+import { challengeVerdict } from "@/lib/events";
 import { getSession, type Session } from "@/lib/session";
 
 // Relais du flux d'événements Lichess (/api/stream/event) vers le navigateur.
@@ -32,9 +32,11 @@ async function translate(ev: unknown, session: Session): Promise<LiveEvent | nul
       // Défis envoyés par l'élève : suivis par /api/defi, pas ici.
       if (!c || c.challenger.id === session.id || c.status !== "created") return null;
       // Périmètre relu à chaque défi : les horaires et les groupes changent pendant le flux.
+      // Un défi de ronde lancée par le maître passe toujours.
       let reason: DeclineReason | null;
+      let round = false;
       try {
-        reason = declineReasonFor(await getPerimeter(session.id), c);
+        ({ reason, round } = await challengeVerdict(session.id, c));
       } catch (error) {
         console.error("Périmètre illisible, défi refusé :", error instanceof Error ? error.message : "inconnue");
         reason = "generic";
@@ -47,7 +49,7 @@ async function translate(ev: unknown, session: Session): Promise<LiveEvent | nul
         }
         return null;
       }
-      return { type: "defi-recu", id: c.id, de: c.challenger, minutes: (c.clock?.limit ?? 0) / 60 };
+      return { type: "defi-recu", id: c.id, de: c.challenger, minutes: (c.clock?.limit ?? 0) / 60, ronde: round };
     }
     case "challengeCanceled":
     case "challengeDeclined": {
