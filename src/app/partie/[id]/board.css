@@ -1,0 +1,41 @@
+/* Thème du plateau (chessground), couleurs du CLAUDE.md. Pièces : cburnett (SVG chessground). */
+.pomaboard cg-board {
+  background-color: #efe3c8;
+  /* Case a8 claire en haut à gauche : damier en 2×2 répété. */
+  background-image: conic-gradient(#527c57 0 25%, #efe3c8 0 50%, #527c57 0 75%, #efe3c8 0);
+  background-size: 25% 25%;
+}
+
+/* Dernier coup : une teinte pour les cases claires, une pour les foncées. */
+.pomaboard cg-board square.lm-light {
+  background-color: #f3d98a;
+}
+.pomaboard cg-board square.lm-dark {
+  background-color: #bfa548;
+}
+
+.pomaboard cg-board square.selected {
+  background-color: #f2c14e;
+}
+
+.pomaboard cg-board square.move-dest {
+  background: radial-gradient(rgba(27, 42, 34, 0.35) 22%, transparent 24%);
+}
+.pomaboard cg-board square.move-dest:hover {
+  background: rgba(242, 193, 78, 0.55);
+}
+.pomaboard cg-board square.oc.move-dest {
+  background: radial-gradient(transparent 0%, transparent 78%, rgba(27, 42, 34, 0.35) 80%);
+}
+
+.pomaboard cg-board square.check {
+  background: radial-gradient(ellipse at center, rgba(220, 40, 40, 0.9) 0%, rgba(220, 40, 40, 0.4) 40%, transparent 75%);
+}
+
+.pomaboard coords {
+  font-size: 11px;
+  font-weight: 600;
+}
+.pomaboard coords coord {
+  color: #1b2a22;
+}

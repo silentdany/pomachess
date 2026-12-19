@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { type ChallengeStreamEvent, type LiveEvent, readNdjson } from "@/lib/live";
 
+import { useLiveEvents } from "../use-live-events";
 import { accepterDefi, annulerDefi, refuserDefi } from "./actions";
 import styles from "./classe.module.css";
 
@@ -22,7 +23,6 @@ export function ClasseLive({ friendIds, clocks }: { friendIds: string[]; clocks:
   const [picking, setPicking] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [live, setLive] = useState(false);
 
   const nameOf = useCallback((id: string) => statuses[id]?.name ?? id, [statuses]);
   const goToGame = useCallback((gameId: string) => router.push(`/partie/${gameId}`), [router]);
@@ -32,76 +32,26 @@ export function ClasseLive({ friendIds, clocks }: { friendIds: string[]; clocks:
   }, [outgoing]);
 
   // ---------- Flux d'événements (défis reçus, débuts de partie) ----------
-  useEffect(() => {
-    let stopped = false;
-    let running = false;
-    let current: AbortController | null = null;
-    let retry: number | undefined;
-
-    function handle(ev: LiveEvent) {
-      switch (ev.type) {
-        case "pret":
-          setLive(true);
-          break;
-        case "defi-recu":
-          setIncoming((list) =>
-            list.some((c) => c.id === ev.id) ? list : [...list, { id: ev.id, de: ev.de, minutes: ev.minutes }],
-          );
-          break;
-        case "defi-fini":
-          setIncoming((list) => list.filter((c) => c.id !== ev.id));
-          break;
-        case "partie":
-          goToGame(ev.gameId);
-          break;
-      }
-    }
-
-    async function connect() {
-      if (stopped || running) return;
-      running = true;
-      current = new AbortController();
-      let raison: string = "erreur";
-      try {
-        const res = await fetch("/api/evenements", { signal: current.signal, cache: "no-store" });
-        if (res.status === 401) raison = "expiree";
-        else if (res.ok && res.body) {
-          for await (const ev of readNdjson<LiveEvent>(res.body)) {
-            if (ev.type === "fin") raison = ev.raison;
-            else handle(ev);
-          }
+  const live = useLiveEvents(
+    useCallback(
+      (ev: LiveEvent) => {
+        switch (ev.type) {
+          case "defi-recu":
+            setIncoming((list) =>
+              list.some((c) => c.id === ev.id) ? list : [...list, { id: ev.id, de: ev.de, minutes: ev.minutes }],
+            );
+            break;
+          case "defi-fini":
+            setIncoming((list) => list.filter((c) => c.id !== ev.id));
+            break;
+          case "partie":
+            goToGame(ev.gameId);
+            break;
         }
-      } catch {
-        // coupure réseau ou arrêt volontaire
-      }
-      running = false;
-      setLive(false);
-      if (stopped) return;
-      if (raison === "expiree") {
-        // Route handler qui efface le cookie : il faut une vraie navigation, pas le routeur.
-        window.location.href = new URL("/auth/expiree", window.location.origin).href;
-        return;
-      }
-      // Renouvellement : tout de suite. Sinon on attend, et seulement si l'onglet est visible
-      // (un autre onglet ouvert prend le flux : inutile de se le disputer).
-      const delay = raison === "renouveler" ? 0 : raison === "remplace" ? 5_000 : 10_000;
-      retry = window.setTimeout(() => {
-        if (document.visibilityState === "visible") void connect();
-      }, delay);
-    }
-
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void connect();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    void connect();
-    return () => {
-      stopped = true;
-      window.clearTimeout(retry);
-      document.removeEventListener("visibilitychange", onVisible);
-      current?.abort();
-    };
-  }, [goToGame]);
+      },
+      [goToGame],
+    ),
+  );
 
   // ---------- Statuts des copains ----------
   useEffect(() => {

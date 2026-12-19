@@ -314,3 +314,27 @@ export async function declineChallenge(token: string, id: string, reason: Declin
 export async function cancelChallenge(token: string, id: string): Promise<void> {
   await call(`/api/challenge/${encodeURIComponent(id)}/cancel`, { token, method: "POST" });
 }
+
+// ---------- Board API ----------
+// Pas de chat : le flux de partie contient des `chatLine`, que nous ne relayons jamais (règle 1).
+
+export const GAME_ID = /^[A-Za-z0-9]{8}$/;
+export const UCI = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
+
+export function gameStream(token: string, gameId: string, signal: AbortSignal): AsyncGenerator<unknown> {
+  return streamNdjson(`/api/board/game/stream/${gameId}`, { token, signal });
+}
+
+async function boardPost(token: string, path: string): Promise<void> {
+  await call(`/api/board/game/${path}`, { token, method: "POST" });
+}
+
+export const boardMove = (token: string, gameId: string, uci: string) =>
+  boardPost(token, `${gameId}/move/${uci}`);
+export const boardResign = (token: string, gameId: string) => boardPost(token, `${gameId}/resign`);
+export const boardAbort = (token: string, gameId: string) => boardPost(token, `${gameId}/abort`);
+/** "yes" : proposer ou accepter la nulle ; "no" : refuser celle de l'adversaire. */
+export const boardDraw = (token: string, gameId: string, answer: "yes" | "no") =>
+  boardPost(token, `${gameId}/draw/${answer}`);
+export const boardClaimVictory = (token: string, gameId: string) =>
+  boardPost(token, `${gameId}/claim-victory`);

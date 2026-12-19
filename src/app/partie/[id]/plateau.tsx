@@ -1,0 +1,408 @@
+"use client";
+
+import "chessground/assets/chessground.base.css";
+import "chessground/assets/chessground.cburnett.css";
+import "./board.css";
+
+import type { Square } from "chess.js";
+import { Chessground } from "chessground";
+import type { Api } from "chessground/api";
+import type { Key } from "chessground/types";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { frenchSan, legalDests, needsPromotion, replay, squareIsLight } from "@/lib/chess-position";
+import { type Color, type GameEvent, readNdjson } from "@/lib/live";
+
+import { useLiveEvents } from "../../use-live-events";
+import { abandonner, annulerPartie, jouerCoup, nulle, reclamerVictoire } from "./actions";
+import styles from "./partie.module.css";
+
+type Info = Extract<GameEvent, { type: "partie" }>;
+type State = Extract<GameEvent, { type: "etat" }>;
+type Gone = { claimWinInSeconds: number | null; at: number };
+
+const PLAYING = new Set(["created", "started"]);
+const PROMOTIONS = [
+  { role: "q", label: "Dame", icon: "♛" },
+  { role: "r", label: "Tour", icon: "♜" },
+  { role: "b", label: "Fou", icon: "♝" },
+  { role: "n", label: "Cavalier", icon: "♞" },
+] as const;
+
+function formatClock(ms: number): string {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function resultText(state: State, me: Color, opponent: string): { title: string; detail: string } {
+  const reasons: Record<string, string> = {
+    mate: "Échec et mat.",
+    resign: "Abandon.",
+    outoftime: "Temps écoulé.",
+    timeout: "Un joueur est parti.",
+    stalemate: "Pat.",
+    draw: "Nulle acceptée.",
+    insufficientMaterialClaim: "Pas assez de pièces pour gagner.",
+  };
+  const detail = reasons[state.status] ?? "";
+  if (state.status === "aborted" || state.status === "noStart") {
+    return { title: "Partie annulée", detail: "Personne n'a perdu." };
+  }
+  if (!state.winner) return { title: "Partie nulle", detail };
+  if (state.winner === me) return { title: "Tu as gagné !", detail };
+  return { title: "Tu as perdu", detail: `${detail} Bravo d'avoir joué contre ${opponent} !` };
+}
+
+export function Plateau({ gameId }: { gameId: string }) {
+  const [info, setInfo] = useState<Info | null>(null);
+  const [state, setState] = useState<State | null>(null);
+  const [receivedAt, setReceivedAt] = useState(0);
+  const [moves, setMoves] = useState<string[]>([]);
+  const [gone, setGone] = useState<Gone | null>(null);
+  const [forbidden, setForbidden] = useState(false);
+  const [lost, setLost] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [promo, setPromo] = useState<{ from: Square; to: Square } | null>(null);
+  const [confirmResign, setConfirmResign] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  const stateRef = useRef<State | null>(null);
+  const boardEl = useRef<HTMLDivElement>(null);
+  const cg = useRef<Api | null>(null);
+
+  // Le flux d'événements reste ouvert pendant la partie : il refuse les défis hors périmètre.
+  useLiveEvents(useCallback(() => {}, []));
+
+  // ---------- Relais de la partie ----------
+  useEffect(() => {
+    let stopped = false;
+    let refused = false;
+    let current: AbortController | null = null;
+    let retry: number | undefined;
+
+    async function connect() {
+      current = new AbortController();
+      let raison = "erreur";
+      try {
+        const res = await fetch(`/api/partie/${gameId}/flux`, { signal: current.signal, cache: "no-store" });
+        if (res.status === 401) raison = "expiree";
+        else if (res.ok && res.body) {
+          for await (const ev of readNdjson<GameEvent>(res.body)) {
+            switch (ev.type) {
+              case "partie":
+                setInfo(ev);
+                setLost(false);
+                break;
+              case "etat":
+                stateRef.current = ev;
+                setState(ev);
+                setMoves(ev.moves);
+                setReceivedAt(Date.now());
+                break;
+              case "adversaire-parti":
+                setGone(ev.gone ? { claimWinInSeconds: ev.claimWinInSeconds, at: Date.now() } : null);
+                break;
+              case "interdit":
+                refused = true;
+                setForbidden(true);
+                break;
+              case "fin":
+                raison = ev.raison;
+                break;
+            }
+          }
+        }
+      } catch {
+        // coupure réseau ou arrêt volontaire
+      }
+      if (stopped) return;
+      if (raison === "expiree") {
+        window.location.href = new URL("/auth/expiree", window.location.origin).href;
+        return;
+      }
+      // Lichess ferme le flux à la fin de la partie. Si elle est encore en cours, c'est une coupure.
+      const stillPlaying = stateRef.current === null || PLAYING.has(stateRef.current.status);
+      if (raison === "terminee" && (refused || !stillPlaying)) return;
+      setLost(true);
+      retry = window.setTimeout(connect, raison === "renouveler" ? 0 : 3_000);
+    }
+
+    void connect();
+    return () => {
+      stopped = true;
+      window.clearTimeout(retry);
+      current?.abort();
+    };
+  }, [gameId]);
+
+  // ---------- Position ----------
+  const position = useMemo(() => (info ? replay(info.initialFen, moves) : null), [info, moves]);
+  const playing = state ? PLAYING.has(state.status) : false;
+  const turn: Color | null = position ? (position.chess.turn() === "w" ? "white" : "black") : null;
+  const myTurn = playing && info !== null && turn === info.color;
+  const opponent = info ? (info.color === "white" ? info.black : info.white) : null;
+  const opponentColor: Color | null = info ? (info.color === "white" ? "black" : "white") : null;
+
+  // ---------- Jouer un coup ----------
+  const play = useCallback(
+    async (uci: string) => {
+      setNotice(null);
+      setMoves((m) => [...m, uci]); // affichage immédiat, confirmé par le flux
+      const result = await jouerCoup(gameId, uci);
+      if (!result.ok) {
+        setMoves(stateRef.current?.moves ?? []);
+        setNotice(result.message === "Ça n'a pas marché." ? "Ce coup n'est pas passé. Rejoue." : result.message);
+      }
+    },
+    [gameId],
+  );
+
+  const onUserMove = useRef<(from: Key, to: Key) => void>(() => {});
+  useEffect(() => {
+    onUserMove.current = (from, to) => {
+      if (!position) return;
+      if (needsPromotion(position.chess, from as Square, to as Square)) {
+        setPromo({ from: from as Square, to: to as Square });
+      } else {
+        void play(`${from}${to}`);
+      }
+    };
+  }, [position, play]);
+
+  // ---------- Chessground ----------
+  useEffect(() => {
+    if (!boardEl.current) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    cg.current = Chessground(boardEl.current, {
+      coordinates: true,
+      animation: { enabled: !reduced, duration: 200 },
+      highlight: { lastMove: false, check: true },
+      premovable: { enabled: false },
+      drawable: { enabled: false },
+      draggable: { showGhost: true },
+      movable: { free: false, showDests: true, events: { after: (o, d) => onUserMove.current(o, d) } },
+    });
+    return () => cg.current?.destroy();
+  }, []);
+
+  useEffect(() => {
+    if (!cg.current || !position || !info) return;
+    const custom = new Map<Key, string>();
+    for (const sq of position.lastMove ?? []) custom.set(sq, squareIsLight(sq) ? "lm-light" : "lm-dark");
+    cg.current.set({
+      fen: position.chess.fen(),
+      orientation: info.color,
+      turnColor: turn ?? "white",
+      check: position.chess.inCheck(),
+      highlight: { lastMove: false, check: true, custom },
+      movable: {
+        color: myTurn && !promo ? info.color : undefined,
+        dests: myTurn && !promo ? (legalDests(position.chess) as Map<Key, Key[]>) : new Map(),
+      },
+    });
+  }, [position, info, turn, myTurn, promo]);
+
+  // ---------- Pendules ----------
+  const clockRunning = playing && (state?.moves.length ?? 0) >= 2;
+  useEffect(() => {
+    if (!clockRunning && !gone) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [clockRunning, gone]);
+
+  function clockOf(color: Color): number {
+    if (!state) return 0;
+    const base = color === "white" ? state.wtime : state.btime;
+    const serverTurn = state.moves.length % 2 === 0 ? "white" : "black";
+    return clockRunning && serverTurn === color ? base - (now - receivedAt) : base;
+  }
+
+  // ---------- Actions ----------
+  async function act(run: () => Promise<{ ok: boolean; message?: string }>) {
+    setNotice(null);
+    const r = await run();
+    if (!r.ok && r.message) setNotice(r.message);
+  }
+
+  const canAbort = (state?.moves.length ?? 0) < 2;
+  const claimIn =
+    gone?.claimWinInSeconds != null ? Math.max(0, gone.claimWinInSeconds - Math.floor((now - gone.at) / 1000)) : null;
+
+  if (forbidden) {
+    return (
+      <div className={styles.center}>
+        <p className={styles.note}>Cette partie ne se joue pas ici.</p>
+        <Link className={styles.secondary} href="/classe">
+          Retour à ma classe
+        </Link>
+      </div>
+    );
+  }
+
+  const result = state && info && opponent && !playing ? resultText(state, info.color, opponent.name) : null;
+
+  return (
+    <div className={styles.layout}>
+      <div className={styles.boardColumn}>
+        {info && opponent && opponentColor && (
+          <PlayerBar name={opponent.name} clock={info.clock ? clockOf(opponentColor) : null} active={playing && turn === opponentColor} />
+        )}
+        <div className={styles.boardWrap}>
+          <div ref={boardEl} className={`pomaboard ${styles.board}`} />
+          {promo && (
+            <div className={styles.promo} role="dialog" aria-label="Choisis ta pièce">
+              {PROMOTIONS.map((p) => (
+                <button
+                  key={p.role}
+                  type="button"
+                  className={styles.promoButton}
+                  onClick={() => {
+                    const { from, to } = promo;
+                    setPromo(null);
+                    void play(`${from}${to}${p.role}`);
+                  }}
+                >
+                  <span aria-hidden className={styles.promoIcon}>
+                    {p.icon}
+                  </span>
+                  {p.label}
+                </button>
+              ))}
+              <button type="button" className={styles.link} onClick={() => setPromo(null)}>
+                Retour
+              </button>
+            </div>
+          )}
+        </div>
+        {info && (
+          <PlayerBar name="Toi" clock={info.clock ? clockOf(info.color) : null} active={playing && turn === info.color} />
+        )}
+      </div>
+
+      <aside className={styles.side}>
+        {!info && !lost && <p className={styles.note}>Chargement de la partie…</p>}
+        {lost && playing && <p className={styles.note}>Connexion perdue. On reconnecte…</p>}
+
+        {result ? (
+          <div className={styles.result} role="status">
+            <h1 className={styles.resultTitle}>{result.title}</h1>
+            {result.detail && <p>{result.detail}</p>}
+            <Link className={styles.primary} href="/classe">
+              Retour à ma classe
+            </Link>
+          </div>
+        ) : (
+          info &&
+          opponent && (
+            <>
+              <p className={styles.turn} aria-live="polite">
+                {myTurn ? "À toi de jouer !" : `À ${opponent.name} de jouer`}
+              </p>
+              <p className={styles.lastMove}>
+                {position?.lastSan ? (
+                  <>
+                    Dernier coup : <strong>{frenchSan(position.lastSan)}</strong>
+                  </>
+                ) : (
+                  "Aucun coup joué."
+                )}
+              </p>
+
+              {state?.drawOffer === opponentColor && (
+                <div className={styles.offer} role="alert">
+                  <p>{opponent.name} propose la nulle.</p>
+                  <div className={styles.row}>
+                    <button className={styles.primary} type="button" onClick={() => act(() => nulle(gameId, "yes"))}>
+                      Accepter
+                    </button>
+                    <button className={styles.secondary} type="button" onClick={() => act(() => nulle(gameId, "no"))}>
+                      Non
+                    </button>
+                  </div>
+                </div>
+              )}
+              {state?.drawOffer === info.color && <p className={styles.note}>Nulle proposée. On attend…</p>}
+
+              {gone && (
+                <div className={styles.offer} role="status">
+                  <p>{opponent.name} a quitté la partie.</p>
+                  {claimIn !== null &&
+                    (claimIn > 0 ? (
+                      <p>Tu pourras gagner dans {claimIn} s s&apos;il ne revient pas.</p>
+                    ) : (
+                      <button className={styles.primary} type="button" onClick={() => act(() => reclamerVictoire(gameId))}>
+                        Gagner la partie
+                      </button>
+                    ))}
+                </div>
+              )}
+
+              {notice && (
+                <p className={styles.note} role="alert">
+                  {notice}
+                </p>
+              )}
+
+              <div className={styles.row}>
+                {!canAbort && (
+                  <button
+                    className={styles.secondary}
+                    type="button"
+                    disabled={state?.drawOffer === info.color}
+                    onClick={() => act(() => nulle(gameId, "yes"))}
+                  >
+                    Proposer nulle
+                  </button>
+                )}
+                <button className={styles.secondary} type="button" onClick={() => setConfirmResign(true)}>
+                  {canAbort ? "Annuler la partie" : "Abandonner"}
+                </button>
+              </div>
+              <p className={styles.quiet}>Pas de messages pendant les parties.</p>
+            </>
+          )
+        )}
+      </aside>
+
+      {confirmResign && (
+        <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="confirm-titre">
+          <div className={styles.dialog}>
+            <h2 id="confirm-titre">{canAbort ? "Annuler la partie ?" : "Abandonner la partie ?"}</h2>
+            {!canAbort && <p>Tu perdras cette partie.</p>}
+            <div className={styles.row}>
+              <button
+                className={styles.danger}
+                type="button"
+                onClick={() => {
+                  setConfirmResign(false);
+                  void act(() => (canAbort ? annulerPartie(gameId) : abandonner(gameId)));
+                }}
+              >
+                Oui
+              </button>
+              <button className={styles.secondary} type="button" autoFocus onClick={() => setConfirmResign(false)}>
+                Non, je continue
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PlayerBar({ name, clock, active }: { name: string; clock: number | null; active: boolean }) {
+  return (
+    <div className={styles.player}>
+      <span className={styles.playerName}>{name}</span>
+      {clock !== null && (
+        <span className={`${styles.clock} ${active ? styles.clockActive : ""}`} aria-label={`Pendule de ${name}`}>
+          {formatClock(clock)}
+        </span>
+      )}
+    </div>
+  );
+}
