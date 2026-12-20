@@ -121,7 +121,9 @@ export default async function MotAuxFamilles() {
           </section>
         </div>
 
-        <footer className={styles.foot}>Une question ? Parlez-en à l&apos;enseignant de votre enfant.</footer>
+        <footer className={styles.foot}>
+          Une question ? Parlez-en à l&apos;enseignant de votre enfant. Données personnelles : {appUrl.replace(/^https?:\/\//, "")}/confidentialite
+        </footer>
       </article>
     </div>
   );

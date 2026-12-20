@@ -1,4 +1,6 @@
 import Link from "next/link";
+
+import { LegalLinks } from "./aide/public-shell";
 import { redirect } from "next/navigation";
 
 import { Icon } from "@/components/icon";
@@ -73,6 +75,7 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
           Mode d&apos;emploi
         </Link>
       </nav>
+      <LegalLinks className={styles.legal} />
     </main>
   );
 }

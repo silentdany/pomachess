@@ -27,6 +27,7 @@ Maquettes : https://claude.ai/artifact/FDGRecNi4FduN2uHGvNeDi
 - **Connexion** : OAuth Lichess en PKCE. Le serveur vérifie le token avec `GET /api/account` et récupère l'id Lichess. C'est notre seule identité.
 - **Scopes** (noms vérifiés dans la spec OpenAPI Lichess, voir `src/lib/lichess.ts`) : demander le minimum par espace. Élève : `board:play`, `challenge:read`, `challenge:write`, `tournament:write` (rejoindre ou quitter un suisse). Maître : en plus `team:read`, `team:lead`, `challenge:bulk` (inutilisé pour l'instant) et `tournament:write` (création des suisses). L'espace est choisi à la connexion (« Entrer avec Lichess » ou « Espace maître ») ; le droit maître vient seulement de la table `staff`.
 - **Création d'une école (décidé)** : un maître sans école, entré par « Espace maître », arrive sur `/maitre/ecole`. Il colle le lien de son club ; le serveur lit la fiche publique de l'équipe (`GET /api/team/{id}`, sans token) et n'accepte que si le maître en est chef et si l'équipe est fermée (`open: false`). Puis il crée l'école et la ligne `staff` (rôle `teacher`) ensemble. Un club ne se relie qu'à une seule école. On ne stocke que le nom, l'id du club et le fuseau.
+- **Collègues (décidé)** : dans « Réglages de l'école », le maître qui a créé l'école (`teacher`) donne l'accès à un collègue par son pseudo ou le lien de son profil (`co_teacher`). Le collègue doit déjà être chef du club sur Lichess (lu sur la fiche publique de l'équipe), sinon son token ne lirait ni le roster ni les demandes. Un compte n'est maître que d'une seule école. Le collègue a les mêmes droits, sauf gérer l'équipe. Retirer l'accès ne le retire pas des chefs du club.
 - **Session** : cookie `session` httpOnly, chiffré en AES-256-GCM (`SESSION_SECRET`), 30 jours au plus. Déconnexion = révocation du token (`DELETE /api/token`). Client OAuth non enregistré, `client_id` = `pomachess`, retour sur `/auth/callback`.
 - **User-Agent** : obligatoire sur chaque appel à Lichess.
 - **Club de l'école** : une équipe Lichess fermée. Roster via l'API Teams (membres, demandes d'adhésion, retrait).
@@ -40,7 +41,7 @@ Maquettes : https://claude.ai/artifact/FDGRecNi4FduN2uHGvNeDi
 - **Cadences** : la Board API accepte rapide, classique et correspondance. Le blitz passe seulement pour les défis directs, contre l'IA et en bulk pairing (non utilisé). Cadences proposées : 10 et 15 min (défis directs), 30 min.
 - **Rondes (décidé)** : le bulk pairing exige le token OAuth de chaque joueur, envoyés ensemble par le serveur : impossible sans stocker les tokens (règle 3). Une ronde est donc une série de défis directs. Le maître coche les élèves présents, l'appli tire les paires au hasard et garde les tables (`event_pairings` : pseudos et id de partie, rien d'autre). Sur « Ma classe », les Blancs lancent le défi (`/api/defi` avec `ronde`), les Noirs l'acceptent. Un défi de ronde passe outre le périmètre et les horaires. Les deux élèves doivent avoir l'appli ouverte. Résultats lus en direct (`POST /api/games/export/_ids`, sans token, parties en cours comprises), jamais stockés. Une seule ronde en cours par école.
 - **Tournois suisses** : créés par le maître sur Lichess dans l'équipe, sans chat (`chatFor=0`), non classés, réservés aux élèves des groupes choisis hors pause (`conditions.allowList`). Chaque élève rejoint ou quitte (`/join`, `/withdraw`) avec son propre token depuis « Ma classe ». Les parties démarrent seules et arrivent par `stream/event`. Le relais de partie accepte un adversaire hors périmètre s'il vient d'un événement de l'école (table de ronde, ou `tournamentId` d'un suisse de ses groupes). Le classement (`/api/swiss/{id}/results`) n'est affiché qu'aux maîtres.
-- **Rate limit** : une seule requête à la fois par token. Sur un 429, attendre une minute avant de réessayer. Prévoir une file côté client. Côté serveur, `src/lib/lichess.ts` sérialise déjà les appels par token (dans un même processus seulement).
+- **Rate limit** : une seule requête à la fois par token. Sur un 429, attendre une minute avant de réessayer. Prévoir une file côté client. Côté serveur, `src/lib/lichess.ts` sérialise les appels par token et, après un 429, fait échouer tout de suite les appels de la même file pendant une minute (dans un même processus seulement). Chaque 429 est journalisé (méthode et début du chemin, jamais de token ni de pseudo).
 
 ### À vérifier dès le début
 
@@ -54,6 +55,8 @@ Maquettes : https://claude.ai/artifact/FDGRecNi4FduN2uHGvNeDi
 - Déploiement Vercel, région `fra1`
 - Neon Postgres (Frankfurt), driver `@neondatabase/serverless`, ORM Drizzle
 - Une branche Neon par PR pour tester les migrations
+- En-têtes de sécurité (CSP sans nonce, `frame-ancestors 'none'`, etc.) dans `next.config.ts`. Le navigateur ne parle qu'à notre domaine.
+- CI GitHub (`.github/workflows/ci.yml`) : classes CSS (`npm run check:css`), types, lint, build. Les scénarios e2e restent en local. Dependabot pour npm et les actions.
 - Plateau : `chessground` (GPL-3, donc le repo sera open source) et `chess.js` pour les règles côté client
 - Pas de librairie UI lourde. CSS simple avec des variables.
 - Node 24 (`.nvmrc`). Dans WSL, charger nvm avant npm : `source ~/.nvm/nvm.sh && nvm use`.
@@ -114,6 +117,7 @@ Les règles sont appliquées dans notre appli : liste des copains visibles, bout
 ### Public
 
 - **Mode d'emploi** (`/aide`) : page sans connexion, liée depuis l'accueil et le menu maître. Étapes du maître, étapes de l'élève, « Bon à savoir » (limites).
+- **Mentions légales** (`/mentions-legales`) et **Confidentialité** (`/confidentialite`) : éditeur particulier anonyme (LCEN art. 6, III, 2), contact `dany@accura.dev` (`src/lib/site.ts`), hébergeur Vercel. La page Confidentialité décrit ce qui est stocké, les cookies et les prestataires : la relire à chaque changement du schéma, des cookies ou des prestataires. Pied de page commun : `src/app/aide/public-shell.tsx`.
 
 ## Design
 

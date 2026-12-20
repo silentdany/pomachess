@@ -1,0 +1,38 @@
+# Vérifications à chaque push sur main et à chaque pull request.
+# Les scénarios de bout en bout (e2e/) demandent une branche Neon de test : ils
+# tournent en local (bash e2e/start.sh), pas ici.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Classes CSS
+        run: npm run check:css
+      - name: Types
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        run: npm run build
+        env:
+          # src/db/index.ts exige l'adresse à l'import ; la construction ne s'y connecte pas.
+          DATABASE_URL: postgresql://ci:ci@127.0.0.1:5/ci

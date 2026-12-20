@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 
 import { db, schema } from "@/db";
 import { CLOCKS as ALLOWED_CLOCKS } from "@/lib/rules";
-import { answerTeamRequest, getTeamMembers, LichessError } from "@/lib/lichess";
+import { answerTeamRequest, getTeam, getTeamMembers, LichessError } from "@/lib/lichess";
 import { groupOfSchool, type StaffContext, staffForAction } from "@/lib/staff";
 
 // Actions de l'espace maître. Chacune revérifie le droit (table staff) et que le
@@ -271,4 +271,66 @@ export async function enregistrerObjectif(_prev: ActionResult | null, formData: 
   await db.update(schema.schools).set({ weeklyGoal: goal }).where(eq(schema.schools.id, ctx.school.id));
   refresh();
   return { ok: true, message: "Objectif enregistré." };
+}
+
+// ---------- Équipe enseignante ----------
+// Le maître qui a créé l'école (rôle teacher) donne l'accès à des collègues (co_teacher).
+// Un collègue doit être chef du club sur Lichess : sans ça, son token ne lit ni le
+// roster ni les demandes. Un compte n'est maître que d'une seule école.
+
+const ONLY_TEACHER: ActionResult = { ok: false, message: "Seul le maître qui a créé l'école gère l'équipe." };
+
+/** Pseudo saisi tel quel, ou lien de profil (lichess.org/@/Pseudo). */
+function pseudoFrom(raw: string): string | null {
+  const m = raw.trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:lichess\.org\/@\/)?([A-Za-z0-9][A-Za-z0-9_-]{1,29})\/?$/);
+  return m ? m[1].toLowerCase() : null;
+}
+
+export async function ajouterCollegue(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  const ctx = await staffForAction();
+  if (!ctx) return DENIED;
+  if (ctx.role !== "teacher") return ONLY_TEACHER;
+  const id = pseudoFrom(text(formData, "pseudo"));
+  if (!id) return { ok: false, message: "Entrez un pseudo Lichess." };
+  const [existing] = await db
+    .select({ schoolId: schema.staff.schoolId })
+    .from(schema.staff)
+    .where(eq(schema.staff.lichessId, id))
+    .limit(1);
+  if (existing) {
+    return {
+      ok: false,
+      message: existing.schoolId === ctx.school.id ? "Ce compte fait déjà partie de l'équipe." : "Ce compte est déjà maître d'une autre école.",
+    };
+  }
+  let team;
+  try {
+    team = await getTeam(ctx.school.lichessTeamId);
+  } catch (error) {
+    return { ok: false, message: lichessMessage(error) };
+  }
+  if (!team?.leaders.includes(id)) {
+    return { ok: false, message: "Ce compte doit d'abord être chef du club sur Lichess." };
+  }
+  await db.insert(schema.staff).values({ lichessId: id, schoolId: ctx.school.id, role: "co_teacher" }).onConflictDoNothing();
+  refresh();
+  return { ok: true, message: "Accès donné. Votre collègue entre par « Espace maître »." };
+}
+
+export async function retirerCollegue(lichessId: string): Promise<ActionResult> {
+  const ctx = await staffForAction();
+  if (!ctx) return DENIED;
+  if (ctx.role !== "teacher") return ONLY_TEACHER;
+  if (!LICHESS_ID.test(lichessId)) return { ok: false, message: "Compte introuvable." };
+  await db
+    .delete(schema.staff)
+    .where(
+      and(
+        eq(schema.staff.schoolId, ctx.school.id),
+        eq(schema.staff.lichessId, lichessId),
+        eq(schema.staff.role, "co_teacher"),
+      ),
+    );
+  refresh();
+  return { ok: true };
 }

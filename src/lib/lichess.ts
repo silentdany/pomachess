@@ -62,6 +62,22 @@ async function oneAtATime<T>(key: string, run: () => Promise<T>): Promise<T> {
   }
 }
 
+// Après un 429, Lichess demande d'attendre une minute. Pendant ce temps, les appels de la
+// même file (même token, ou « anonyme ») échouent tout de suite, sans repartir chez Lichess.
+// Comme la file, ce délai ne vaut que dans ce processus : chaque 429 est journalisé
+// (méthode et début du chemin, jamais le token ni un pseudo) pour le repérer dans les logs.
+const COOL_DOWN_MS = 60_000;
+const coolDown = new Map<string, number>();
+
+function routeOf(path: string) {
+  return path.split("?")[0].split("/").slice(0, 3).join("/");
+}
+
+function rateLimited(key: string, method: string, path: string) {
+  coolDown.set(key, Date.now() + COOL_DOWN_MS);
+  console.warn(`Lichess 429 : ${method} ${routeOf(path)}, pause d'une minute`);
+}
+
 type Init = {
   token?: string;
   method?: "GET" | "POST" | "DELETE";
@@ -73,7 +89,13 @@ type Init = {
 
 /** Appelle Lichess et renvoie le corps en texte. Le corps est lu en entier avant de libérer la file. */
 async function call(path: string, { token, method = "GET", body, rawBody, accept = "application/json" }: Init) {
-  return oneAtATime(token ?? "anonyme", async () => {
+  const key = token ?? "anonyme";
+  return oneAtATime(key, async () => {
+    const until = coolDown.get(key);
+    if (until !== undefined) {
+      if (until > Date.now()) throw new LichessError(429, `Lichess ${method} ${routeOf(path)} : en pause après un 429`);
+      coolDown.delete(key);
+    }
     const headers: Record<string, string> = { "User-Agent": USER_AGENT, Accept: accept };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (rawBody !== undefined) headers["Content-Type"] = "text/plain";
@@ -84,6 +106,7 @@ async function call(path: string, { token, method = "GET", body, rawBody, accept
       cache: "no-store",
     });
     const text = await res.text();
+    if (res.status === 429) rateLimited(key, method, path);
     if (!res.ok) {
       // Le chemin seul : jamais le token ni les en-têtes.
       throw new LichessError(res.status, `Lichess ${method} ${path} : HTTP ${res.status}`);
@@ -120,6 +143,7 @@ export async function* streamNdjson(
   const res = await fetch(`${LICHESS_URL}${path}`, { method, headers, body, signal, cache: "no-store" });
   if (!res.ok || !res.body) {
     await res.body?.cancel();
+    if (res.status === 429) rateLimited(token ?? "anonyme", method, path);
     throw new LichessError(res.status, `Lichess ${method} ${path} : HTTP ${res.status}`);
   }
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();

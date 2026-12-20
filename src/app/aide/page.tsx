@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Icon } from "@/components/icon";
-import { LogoMark } from "@/components/logo";
 
 import styles from "./aide.module.css";
+import { PublicShell } from "./public-shell";
 
 export const metadata: Metadata = {
   title: "Mode d'emploi",
@@ -179,20 +178,7 @@ function Steps({ steps }: { steps: Step[] }) {
 
 export default function Aide() {
   return (
-    <div className={styles.page}>
-      <header className={styles.top}>
-        <Link href="/" className={styles.brand}>
-          <LogoMark size={36} />
-          <span>
-            <b>Poma</b>Chess
-          </span>
-        </Link>
-        <a className="btn btn-primary btn-sm" href="/auth/lichess">
-          Entrer avec Lichess
-        </a>
-      </header>
-
-      <main className={styles.main}>
+    <PublicShell>
         <div className={styles.intro}>
           <p className="eyebrow">Mode d&apos;emploi</p>
           <h1 className={styles.title}>PomaChess en dix minutes</h1>
@@ -243,7 +229,6 @@ export default function Aide() {
             ))}
           </dl>
         </section>
-      </main>
-    </div>
+    </PublicShell>
   );
 }

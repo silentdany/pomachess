@@ -41,11 +41,11 @@ const ok = (r) => assert.ok(r.result?.ok, `action refusée : ${JSON.stringify(r.
 // « fresh » change à chaque lancement : le cache d'activité (indexé par la liste des
 // élèves) est alors relu au lieu de resservir celui d'un lancement précédent.
 const fresh = `n${Date.now().toString(36)}`;
-const USERS = ["maitre", "alice", "bob", "carla", "dodo", "zoe", "prof2", "prof3", fresh].map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) }));
+const USERS = ["maitre", "alice", "bob", "carla", "dodo", "zoe", "prof2", "prof3", "prof4", fresh].map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) }));
 await mock("reset", {
   users: USERS,
   teams: {
-    [TEAM]: { leaders: ["maitre"], members: ["maitre", "alice", "bob", "carla", "dodo", fresh] },
+    [TEAM]: { leaders: ["maitre", "prof4"], members: ["maitre", "alice", "bob", "carla", "dodo", fresh] },
     // Onboarding maître : un club fermé à relier, et un club ouvert (refusé).
     clubneuf: { leaders: ["prof2", "prof3"], members: ["prof2"] },
     clubouvert: { leaders: ["prof2"], members: ["prof2"], open: true },
@@ -53,7 +53,7 @@ await mock("reset", {
 });
 await sql`delete from schools where lichess_team_id = ${TEAM}`;
 const [school] = await sql`insert into schools (name, lichess_team_id, timezone) values ('École test', ${TEAM}, 'Europe/Paris') returning id`;
-await sql`delete from staff where lichess_id in ('maitre', 'prof2', 'prof3')`;
+await sql`delete from staff where lichess_id in ('maitre', 'prof2', 'prof3', 'prof4')`;
 await sql`delete from schools where lichess_team_id in ('clubneuf', 'clubouvert')`;
 await sql`insert into staff (lichess_id, school_id, role) values ('maitre', ${school.id}, 'teacher')`;
 
@@ -321,6 +321,59 @@ await t("12.5", "école prête : plus de mise en route ; mot aux familles comple
   has(p.html, "Aucun message.");
   has(p.html, "quand l'appli est ouverte");
   assert.match((await alice.page("/maitre/familles")).location ?? "", /\/classe$/);
+});
+
+// ---------- 13. Équipe enseignante ----------
+
+function collegueForm(pseudo) {
+  const f = new FormData();
+  f.set("pseudo", pseudo);
+  return f;
+}
+
+await t("13.1", "collègue refusé : pas un pseudo, pas chef du club, déjà maître, élève", async () => {
+  const tries = [
+    ["pas un pseudo !", "Entrez un pseudo"],
+    ["bob", "chef du club"],
+    ["maitre", "déjà partie de l'équipe"],
+    ["prof2", "autre école"],
+  ];
+  for (const [pseudo, msg] of tries) {
+    const r = await maitre.action("/maitre/reglages", "maitre/actions.ts#ajouterCollegue", [null, collegueForm(pseudo)]);
+    assert.equal(r.result?.ok, false, `accepté : ${pseudo}`);
+    assert.ok(r.result.message.includes(msg), `message inattendu pour ${pseudo} : ${r.result.message}`);
+  }
+  const r = await alice.action("/classe", "maitre/actions.ts#ajouterCollegue", [null, collegueForm("prof4")]);
+  assert.notEqual(r.result?.ok, true);
+  const [n] = await sql`select count(*)::int as n from staff where lichess_id = 'prof4'`;
+  assert.equal(n.n, 0);
+});
+
+const prof4 = new Browser("prof4");
+await t("13.2", "collègue ajouté par son lien de profil : il entre dans l'espace maître", async () => {
+  ok(await maitre.action("/maitre/reglages", "maitre/actions.ts#ajouterCollegue", [null, collegueForm("https://lichess.org/@/Prof4")]));
+  const [row] = await sql`select role from staff where lichess_id = 'prof4' and school_id = ${school.id}`;
+  assert.equal(row?.role, "co_teacher");
+  const to = await prof4.login("prof4", "maitre");
+  assert.match(to, /\/maitre$/);
+  has((await prof4.page("/maitre")).html, "École test");
+  const p = await maitre.page("/maitre/reglages");
+  has(p.html, "Équipe enseignante");
+  has(p.html, "prof4");
+  has(p.html, "Collègue");
+});
+
+await t("13.3", "un collègue ne gère pas l'équipe ; accès retiré par le maître", async () => {
+  const r = await prof4.action("/maitre/reglages", "maitre/actions.ts#ajouterCollegue", [null, collegueForm("bob")]);
+  assert.equal(r.result?.ok, false);
+  assert.ok(r.result.message.includes("Seul le maître"), r.result.message);
+  const r2 = await prof4.action("/maitre/reglages", "maitre/actions.ts#retirerCollegue", ["maitre"]);
+  assert.equal(r2.result?.ok, false);
+  hasNot((await prof4.page("/maitre/reglages")).html, "Donner l'accès");
+  ok(await maitre.action("/maitre/reglages", "maitre/actions.ts#retirerCollegue", ["prof4"]));
+  assert.match((await prof4.page("/maitre")).location ?? "", /\/maitre\/ecole$/);
+  const [n] = await sql`select count(*)::int as n from staff where lichess_id = 'maitre'`;
+  assert.equal(n.n, 1);
 });
 
 // ---------- bilan ----------

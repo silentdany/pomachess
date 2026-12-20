@@ -14,7 +14,8 @@
     "db:check": "drizzle-kit check",
     "db:studio": "drizzle-kit studio",
     "school:add": "node --env-file-if-exists=.env.local scripts/add-school.mjs",
-    "group:add": "node --env-file-if-exists=.env.local scripts/add-group.mjs"
+    "group:add": "node --env-file-if-exists=.env.local scripts/add-group.mjs",
+    "check:css": "node scripts/css-check.mjs"
   },
   "engines": {
     "node": ">=24"

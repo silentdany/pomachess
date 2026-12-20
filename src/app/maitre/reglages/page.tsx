@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { asc, eq } from "drizzle-orm";
+
+import { Avatar } from "@/components/avatar";
+import { db, schema } from "@/db";
 import { getSchoolRule, NO_RULE } from "@/lib/groups";
 import { requireStaff } from "@/lib/staff";
 
-import { enregistrerObjectif, enregistrerReglesEcole } from "../actions";
+import { ajouterCollegue, enregistrerObjectif, enregistrerReglesEcole, retirerCollegue } from "../actions";
 import { EntrerMaitre } from "../entrer-maitre";
 import { Icon } from "@/components/icon";
 
 import styles from "../maitre.module.css";
 import { RuleFields, ruleKey } from "../rule-fields";
-import { StatusForm } from "../ui";
+import { ActionButton, StatusForm } from "../ui";
 
 export const metadata: Metadata = { title: "Réglages de l'école" };
 
@@ -23,6 +27,12 @@ export default async function Reglages() {
   const { ctx } = access;
   const schoolRule = await getSchoolRule(ctx.school.id);
   const rule = schoolRule ?? NO_RULE;
+  const team = await db
+    .select({ id: schema.staff.lichessId, role: schema.staff.role })
+    .from(schema.staff)
+    .where(eq(schema.staff.schoolId, ctx.school.id))
+    .orderBy(asc(schema.staff.role), asc(schema.staff.lichessId));
+  const isTeacher = ctx.role === "teacher";
 
   return (
     <>
@@ -88,6 +98,50 @@ export default async function Reglages() {
               </button>
             </div>
           </StatusForm>
+        </section>
+
+        <section aria-labelledby="equipe" className={styles.card}>
+          <div className={styles.cardHead}>
+            <h2 id="equipe" className={styles.cardTitle}>
+              <Icon name="users" /> Équipe enseignante
+            </h2>
+            <p className={styles.cardNote}>Les collègues qui gèrent l&apos;école avec vous.</p>
+          </div>
+          <div className="rows">
+            {team.map((m) => (
+              <div key={m.id} className={styles.request}>
+                <Avatar id={m.id} name={m.id} size={36} />
+                <span className={styles.requestName}>{m.id}</span>
+                <span className={m.role === "teacher" ? "pill pill-green" : "pill"}>
+                  {m.role === "teacher" ? "Maître de l'école" : "Collègue"}
+                </span>
+                {isTeacher && m.role === "co_teacher" && (
+                  <ActionButton
+                    action={retirerCollegue.bind(null, m.id)}
+                    label="Retirer"
+                    confirm={{ question: `Retirer l'accès de ${m.id} ?`, yes: "Retirer" }}
+                  />
+                )}
+              </div>
+            ))}
+          </div>
+          {isTeacher ? (
+            <StatusForm key={team.length} action={ajouterCollegue} className={styles.inlineForm}>
+              <label className="field">
+                Pseudo Lichess du collègue
+                <input className="input" name="pseudo" autoComplete="off" spellCheck={false} placeholder="ex. MmeMartin" required />
+              </label>
+              <div>
+                <button type="submit" className="btn btn-primary">
+                  <Icon name="plus" /> Donner l&apos;accès
+                </button>
+              </div>
+            </StatusForm>
+          ) : null}
+          <p className={styles.small}>
+            Un collègue doit d&apos;abord être <strong>chef du club</strong> sur Lichess (page du club, « Chefs »). Il
+            entre ensuite par « Espace maître ». Retirer l&apos;accès ici ne le retire pas des chefs du club.
+          </p>
         </section>
       </div>
     </>
