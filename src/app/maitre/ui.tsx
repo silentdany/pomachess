@@ -115,6 +115,7 @@ const LINKS: { href: string; label: string; icon: IconName; match: (p: string) =
   { href: "/maitre/evenements", label: "Événements", icon: "calendar", match: (p) => p.startsWith("/maitre/evenements") },
   { href: "/maitre/reglages", label: "Réglages de l'école", icon: "sliders", match: (p) => p.startsWith("/maitre/reglages") },
   { href: "/classe", label: "Côté élève", icon: "users", match: () => false },
+  { href: "/aide", label: "Mode d'emploi", icon: "help", match: () => false },
 ];
 
 export function MaitreNav() {

@@ -328,7 +328,7 @@ export function ClasseLive({
           )}
         </div>
         {friends.length === 0 ? (
-          <div className={`card ${styles.empty}`}>
+          <div className={styles.empty}>
             <Icon name="users" size={32} />
             <p>Pas encore de copains. Ton maître va t&apos;ajouter à un groupe.</p>
           </div>

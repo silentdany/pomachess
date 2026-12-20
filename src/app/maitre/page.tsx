@@ -24,7 +24,7 @@ function Stat({ icon, value, label, hot }: { icon: IconName; value: number | str
   return (
     <div className={hot ? `${styles.stat} ${styles.statHot}` : styles.stat}>
       <span className={styles.statIcon}>
-        <Icon name={icon} size={22} />
+        <Icon name={icon} size={18} />
       </span>
       <span className={styles.statValue}>{value}</span>
       <span className={styles.statLabel}>{label}</span>
@@ -74,16 +74,24 @@ export default async function TableauDeBord() {
         hasPlaced={placed.size > 0}
       />
 
-      <section aria-label="Chiffres" className={styles.stats}>
-        <Stat icon="users" value={placed.size} label="élèves dans un groupe" />
-        <Stat icon="school" value={groups.length} label={groups.length > 1 ? "groupes" : "groupe"} />
-        <Stat icon="user-plus" value={club.kind === "ok" ? withoutGroup.length : "–"} label="membres du club sans groupe" />
-        <Stat
-          icon="alert"
-          value={club.kind === "ok" ? requests.length : "–"}
-          label="demandes en attente"
-          hot={requests.length > 0}
-        />
+      <section aria-labelledby="en-bref" className={styles.card}>
+        <div className={styles.cardHead}>
+          <h2 id="en-bref" className={styles.cardTitle}>
+            En bref
+          </h2>
+          <p className={styles.cardNote}>L&apos;école en quatre chiffres.</p>
+        </div>
+        <div className={styles.stats}>
+          <Stat icon="users" value={placed.size} label="élèves dans un groupe" />
+          <Stat icon="school" value={groups.length} label={groups.length > 1 ? "groupes" : "groupe"} />
+          <Stat icon="user-plus" value={club.kind === "ok" ? withoutGroup.length : "–"} label="membres du club sans groupe" />
+          <Stat
+            icon="alert"
+            value={club.kind === "ok" ? requests.length : "–"}
+            label="demandes en attente"
+            hot={requests.length > 0}
+          />
+        </div>
       </section>
 
       <div className={styles.columns}>
@@ -93,6 +101,7 @@ export default async function TableauDeBord() {
               <h2 id="groupes" className={styles.cardTitle}>
                 Groupes
               </h2>
+              <p className={styles.cardNote}>Une classe, un créneau ou un niveau. Chaque groupe a ses règles.</p>
             </div>
             {groups.length === 0 ? (
               <div className={styles.emptyState}>
@@ -100,32 +109,35 @@ export default async function TableauDeBord() {
                 <p>Aucun groupe pour l&apos;instant. Créez le premier ci-dessous.</p>
               </div>
             ) : (
-              <ul className={styles.groupGrid}>
-                {groups.map((g) => (
-                  <li key={g.id}>
-                    <Link href={`/maitre/groupes/${g.id}`} className={styles.groupCard}>
-                      <span className={styles.groupTop}>
+              <div className={styles.groupRows}>
+                <div className={styles.groupRowsHead} aria-hidden>
+                  <span>Groupe</span>
+                  <span>Créneau</span>
+                  <span>Élèves</span>
+                  <span>Règles</span>
+                  <span />
+                </div>
+                <ul>
+                  {groups.map((g) => (
+                    <li key={g.id}>
+                      <Link href={`/maitre/groupes/${g.id}`} className={styles.groupRow}>
                         <span className={styles.groupName}>{g.name}</span>
-                        <Icon name="chevron-right" />
-                      </span>
-                      {g.slotLabel && (
-                        <span className={styles.small}>
-                          <Icon name="clock" size={14} /> {g.slotLabel}
+                        <span className={styles.small}>{g.slotLabel ?? "–"}</span>
+                        <span className={styles.num}>
+                          {g.members} <span className={styles.unit}>{g.members > 1 ? "élèves" : "élève"}</span>
                         </span>
-                      )}
-                      <span className={styles.groupFacts}>
-                        <span className="pill">
-                          {g.members} {g.members > 1 ? "élèves" : "élève"}
+                        <span className={styles.groupFacts}>
+                          <span className={g.ownRule ? "pill pill-green" : "pill"}>
+                            {g.ownRule ? "Règles du groupe" : "Règles de l'école"}
+                          </span>
+                          {g.paused > 0 && <span className="pill pill-accent">{g.paused} en pause</span>}
                         </span>
-                        {g.paused > 0 && <span className="pill pill-accent">{g.paused} en pause</span>}
-                        <span className={g.ownRule ? "pill pill-green" : "pill"}>
-                          {g.ownRule ? "Règles du groupe" : "Règles de l'école"}
-                        </span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+                        <Icon name="chevron-right" size={18} />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
 
             <StatusForm action={creerGroupe} className={styles.inlineForm}>
@@ -158,9 +170,12 @@ export default async function TableauDeBord() {
           </Suspense>
 
           <section aria-labelledby="demandes" className={styles.card}>
-            <h2 id="demandes" className={styles.cardTitle}>
-              <Icon name="user-plus" /> Demandes d&apos;adhésion
-            </h2>
+            <div className={styles.cardHead}>
+              <h2 id="demandes" className={styles.cardTitle}>
+                Demandes d&apos;adhésion
+              </h2>
+              <p className={styles.cardNote}>Les élèves qui demandent à rejoindre le club.</p>
+            </div>
             {club.kind === "erreur" && (
               <p className={styles.error} role="alert">
                 <Icon name="alert" size={18} />
@@ -168,23 +183,27 @@ export default async function TableauDeBord() {
               </p>
             )}
             {club.kind === "ok" && requests.length === 0 && <p className={styles.muted}>Aucune demande.</p>}
-            {requests.map((r) => (
-              <div key={r.id} className={styles.request}>
-                <Avatar id={r.id} name={r.name} size={36} />
-                <span className={styles.requestName}>{r.name}</span>
-                <ActionButton
-                  action={repondreDemande.bind(null, r.id, "accept")}
-                  label="Accepter"
-                  variant="primary"
-                  icon="check"
-                />
-                <ActionButton
-                  action={repondreDemande.bind(null, r.id, "decline")}
-                  label="Refuser"
-                  confirm={{ question: `Refuser ${r.name} ?`, yes: "Refuser" }}
-                />
+            {requests.length > 0 && (
+              <div className="rows">
+                {requests.map((r) => (
+                  <div key={r.id} className={styles.request}>
+                    <Avatar id={r.id} name={r.name} size={36} />
+                    <span className={styles.requestName}>{r.name}</span>
+                    <ActionButton
+                      action={repondreDemande.bind(null, r.id, "accept")}
+                      label="Accepter"
+                      variant="primary"
+                      icon="check"
+                    />
+                    <ActionButton
+                      action={repondreDemande.bind(null, r.id, "decline")}
+                      label="Refuser"
+                      confirm={{ question: `Refuser ${r.name} ?`, yes: "Refuser" }}
+                    />
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
             {requests.length > 0 && (
               <p className={styles.small}>
                 Vérifiez le pseudo avec votre liste. Le message joint à une demande n&apos;est jamais affiché.
@@ -193,9 +212,12 @@ export default async function TableauDeBord() {
           </section>
 
           <section aria-labelledby="evenements" className={styles.card}>
-            <h2 id="evenements" className={styles.cardTitle}>
-              <Icon name="calendar" /> Événements
-            </h2>
+            <div className={styles.cardHead}>
+              <h2 id="evenements" className={styles.cardTitle}>
+                Événements
+              </h2>
+              <p className={styles.cardNote}>Rondes et tournois prévus ou en cours.</p>
+            </div>
             {upcoming.length === 0 ? (
               <p className={styles.muted}>Aucun événement prévu.</p>
             ) : (
@@ -219,10 +241,12 @@ export default async function TableauDeBord() {
 
           {withoutGroup.length > 0 && (
             <section aria-labelledby="sans-groupe" className={styles.card}>
-              <h2 id="sans-groupe" className={styles.cardTitle}>
-                Sans groupe
-              </h2>
-              <p className={styles.small}>Ces membres du club ne peuvent défier personne. Ajoutez-les depuis un groupe.</p>
+              <div className={styles.cardHead}>
+                <h2 id="sans-groupe" className={styles.cardTitle}>
+                  Sans groupe
+                </h2>
+                <p className={styles.cardNote}>Ils ne peuvent défier personne. Ajoutez-les depuis un groupe.</p>
+              </div>
               <ul className={styles.chips}>
                 {withoutGroup.map((m) => (
                   <li key={m.id} className={styles.chip}>

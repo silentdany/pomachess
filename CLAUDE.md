@@ -111,6 +111,10 @@ Les règles sont appliquées dans notre appli : liste des copains visibles, bout
 3. **Événement** : appariements de la ronde, résultats en direct, classement provisoire (maîtres seulement).
 4. **Mot aux familles** (`/maitre/familles`) : une page A4 à imprimer, vouvoiement, avec l'adresse du site, le club, les horaires de l'école, ce que l'appli garantit et ses limites (règles seulement dans l'appli, refus des défis seulement appli ouverte).
 
+### Public
+
+- **Mode d'emploi** (`/aide`) : page sans connexion, liée depuis l'accueil et le menu maître. Étapes du maître, étapes de l'élève, « Bon à savoir » (limites).
+
 ## Design
 
 - Police : Lexend (Google Fonts). Pièces : Noto Sans Symbols 2, ou les pièces SVG de chessground.
@@ -123,6 +127,7 @@ Les règles sont appliquées dans notre appli : liste des copains visibles, bout
 - Cibles tactiles de 44 px minimum. Boutons principaux de 46 à 56 px.
 - Contraste texte 4.5:1 minimum.
 - Respecter `prefers-reduced-motion` pour les animations de fin de partie.
+- **Colonne vertébrale (mise en page)** : pas de cartes posées librement. Une page = un en-tête souligné d'un filet vert, puis des rangées (`.spine-row` dans `globals.css`, `.card` dans `maitre.module.css`) : titre et courte note dans la colonne de gauche (`--spine`), contenu à droite, filets entre rangées et filet vertical continu. Listes et tableaux dans un cadre blanc à lignes (`.rows`). Rayons sobres (4 à 12 px), pas de dégradés décoratifs, pas de liseré d'un seul côté.
 - Système de design : jetons et classes communes (`.btn`, `.card`, `.pill`, `.notice`, `.choice`, `.switch`, `.dialog`) dans `src/app/globals.css`, icônes SVG dans `src/components/icon.tsx`, pastille de pseudo dans `src/components/avatar.tsx`. Côté élève, `EleveShell` donne l'en-tête et la barre d'onglets du téléphone.
 
 ## Ton et textes

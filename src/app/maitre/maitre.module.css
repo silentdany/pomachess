@@ -99,7 +99,6 @@
   padding: 32px clamp(16px, 3vw, 40px) 56px;
   display: grid;
   align-content: start;
-  gap: 24px;
 }
 
 /* Tablette et téléphone : barre du haut, liens en icônes. */
@@ -156,12 +155,15 @@
 
 /* ---------- En-tête de page ---------- */
 
+/* L'en-tête pose le filet vert sur lequel s'alignent toutes les rangées. */
 .header {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
+  padding-bottom: 22px;
+  border-bottom: 2px solid var(--green);
 }
 
 .title {
@@ -198,41 +200,41 @@
   color: var(--green);
 }
 
-/* ---------- Chiffres ---------- */
+/* ---------- Chiffres : une bande, cases séparées par des filets ---------- */
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .stat {
   display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: auto auto;
-  column-gap: 12px;
-  align-items: center;
-  padding: 16px;
-  border-radius: var(--radius-lg);
-  background: var(--card);
-  box-shadow: var(--shadow-sm);
+  align-content: start;
+  gap: 2px;
+  padding: 14px 18px 16px;
+  box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border);
 }
 
 .statIcon {
-  grid-row: span 2;
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
-  background: var(--green-50);
-  color: var(--green);
+  display: flex;
+  color: var(--text-2);
 }
 
 .statValue {
   font-size: 30px;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
 }
 
 .statLabel {
@@ -242,68 +244,74 @@
 
 .statHot {
   background: var(--accent-soft);
-  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .statHot .statIcon {
-  background: var(--accent);
-  color: var(--text);
+  color: var(--accent-ink);
 }
 
-/* ---------- Colonnes et cartes ---------- */
+/* ---------- Rangées ----------
+   Chaque section (.card) est une rangée : titre à gauche, contenu à droite (voir
+   .spine-row dans globals.css, mêmes règles). Les anciens conteneurs de colonnes
+   s'effacent : toutes les rangées s'alignent sur la même colonne vertébrale. */
 
-.columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
-  align-items: start;
-  gap: 20px;
-}
-
-.wide,
-.wideStack {
-  min-width: 0;
-}
-
+.columns,
 .wideStack,
-.narrow {
-  display: grid;
-  gap: 20px;
-  min-width: 0;
+.narrow:not(.card) {
+  display: contents;
 }
 
-@media (max-width: 1100px) {
-  .columns {
-    grid-template-columns: 1fr;
-  }
+.wide {
+  min-width: 0;
 }
 
 .card {
-  display: grid;
-  align-content: start;
-  gap: 14px;
-  padding: 22px;
-  border-radius: var(--radius-lg);
-  background: var(--card);
-  box-shadow: var(--shadow-sm);
+  display: flow-root;
+  padding: 28px 0 28px calc(var(--spine) + var(--spine-gap));
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(var(--border), var(--border)) no-repeat
+    calc(var(--spine) + var(--spine-gap) / 2) 0 / 1px 100%;
+}
+/* Le titre flotte dans la colonne de gauche ; la rangée (flow-root) le contient
+   toujours, même quand il est plus haut que le contenu. */
+.card > :first-child {
+  float: left;
+  width: var(--spine);
+  margin-left: calc(-1 * (var(--spine) + var(--spine-gap)));
+}
+.card > * + * + * {
+  margin-top: 14px;
+}
+@media (max-width: 900px) {
+  .card {
+    padding-left: 0;
+    background: none;
+  }
+  .card > :first-child {
+    float: none;
+    width: auto;
+    margin: 0 0 14px;
+  }
 }
 
 .cardHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 6px;
 }
 
 .cardTitle {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 19px;
+  gap: 8px;
+  font-size: 17px;
+  color: var(--green);
 }
 
-.cardTitle svg {
-  color: var(--green);
+.cardNote {
+  font-size: 14px;
+  color: var(--text-2);
 }
 
 .legend {
@@ -343,8 +351,8 @@ p.small {
   justify-items: center;
   gap: 8px;
   padding: 24px;
+  border: 1px dashed var(--border-strong);
   border-radius: var(--radius);
-  background: var(--bg);
   color: var(--text-2);
   text-align: center;
 }
@@ -354,6 +362,7 @@ p.small {
   align-items: center;
   gap: 2px;
   justify-self: start;
+  min-height: 32px;
   color: var(--green);
   font-size: 14px;
   font-weight: 600;
@@ -364,42 +373,68 @@ p.small {
   text-decoration: underline;
 }
 
-/* ---------- Groupes ---------- */
+/* ---------- Groupes : une ligne par groupe ---------- */
 
-.groupGrid {
+.groupRows {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
 }
 
-.groupCard {
-  height: 100%;
+.groupRows > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.groupRow {
   display: grid;
-  align-content: start;
-  gap: 8px;
-  padding: 16px;
-  border-radius: var(--radius);
-  background: var(--bg);
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 90px minmax(0, 1.1fr) 20px;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  padding: 10px 16px;
   color: var(--text);
   text-decoration: none;
-  transition:
-    box-shadow 0.2s,
-    background-color 0.2s;
+  transition: background-color 0.15s;
 }
 
-.groupCard:hover {
-  background: var(--card);
-  box-shadow:
-    inset 0 0 0 2px var(--green-100),
-    var(--shadow);
+.groupRow:hover {
+  background: var(--bg);
 }
 
-.groupTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  color: var(--green);
+.groupRow > svg {
+  color: var(--text-2);
+}
+
+.groupRowsHead {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 90px minmax(0, 1.1fr) 20px;
+  gap: 16px;
+  padding: 10px 16px;
+  background: var(--bg);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+@media (max-width: 640px) {
+  .groupRowsHead {
+    display: none;
+  }
+  .groupRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+  .groupRow > :nth-child(n + 2):not(svg) {
+    grid-column: 1;
+  }
+  .groupRow > svg {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+  }
 }
 
 .groupName {
@@ -407,22 +442,35 @@ p.small {
   color: var(--text);
 }
 
-.groupTop .groupName {
-  font-size: 17px;
-}
-
 .groupFacts {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 4px;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.unit {
+  font-weight: 400;
+  color: var(--text-2);
 }
 
 /* Listes de liens (événements) */
 .groupList,
 .linkList {
   display: grid;
-  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.groupList > li + li,
+.linkList > li + li {
+  border-top: 1px solid var(--border);
 }
 
 .groupLink,
@@ -432,39 +480,42 @@ p.small {
   justify-content: space-between;
   gap: 12px;
   min-height: 56px;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--bg);
+  padding: 10px 16px;
   color: var(--text);
   text-decoration: none;
-  transition: box-shadow 0.15s;
+  transition: background-color 0.15s;
 }
 
 .groupLink:hover,
 .linkRow:hover {
-  box-shadow: inset 0 0 0 2px var(--green-100);
+  background: var(--bg);
 }
 
 .eventIcon {
   display: grid;
   place-items: center;
   flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
   background: var(--green-50);
   color: var(--green);
 }
 
 .factList {
   display: grid;
-  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
 }
 
 .factList li {
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--bg);
+  padding: 12px 16px;
+}
+
+.factList li + li {
+  border-top: 1px solid var(--border);
 }
 
 .factList a {
@@ -482,9 +533,16 @@ p.small {
   color: var(--green);
 }
 
+.goalLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
 .bar {
-  height: 12px;
-  border-radius: 999px;
+  height: 10px;
+  border-radius: 2px;
   background: var(--bg-2);
   overflow: hidden;
 }
@@ -492,8 +550,7 @@ p.small {
 .bar span {
   display: block;
   height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--green-500), var(--green));
+  background: var(--green);
   transition: width 0.6s var(--ease);
 }
 
@@ -507,14 +564,16 @@ p.small {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 12px 4px 4px;
-  border-radius: 999px;
-  background: var(--bg);
+  padding: 4px 10px 4px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
   font-size: 14px;
   font-weight: 600;
 }
 
 .chipWarn {
+  border-color: #f0d9a4;
   background: var(--accent-soft);
 }
 
@@ -525,9 +584,7 @@ p.small {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 10px;
-  border-radius: var(--radius-sm);
-  background: var(--bg);
+  padding: 10px 16px;
 }
 
 .requestName {
@@ -540,7 +597,9 @@ p.small {
 
 .tableWrap {
   overflow-x: auto;
-  margin: 0 -8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
 }
 
 .table {
@@ -551,13 +610,14 @@ p.small {
 
 .table th,
 .table td {
-  padding: 10px 8px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: middle;
 }
 
 .table thead th {
+  background: var(--bg);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -627,8 +687,7 @@ p.small {
 }
 
 .inlineForm {
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
+  padding-top: 4px;
 }
 
 .fieldset {
@@ -636,9 +695,9 @@ p.small {
   gap: 10px;
   min-width: 0;
   padding: 16px;
-  border: 0;
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--bg);
+  background: var(--card);
 }
 
 .fieldset .legend {
@@ -673,7 +732,7 @@ p.small {
   font-size: 12px;
   font-weight: 700;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
@@ -715,6 +774,10 @@ p.small {
 
 .centerCard {
   max-width: 460px;
+  display: grid;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
   justify-items: center;
   gap: 16px;
   padding: 36px 28px;
@@ -726,7 +789,7 @@ p.small {
   place-items: center;
   width: 72px;
   height: 72px;
-  border-radius: 50%;
+  border-radius: var(--radius);
   background: var(--green-50);
   color: var(--green);
 }

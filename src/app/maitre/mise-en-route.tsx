@@ -44,14 +44,17 @@ export function MiseEnRoute({
   if (count === steps.length) return null;
 
   return (
-    <section className={styles.box} aria-labelledby="mise-en-route">
+    <section className={`spine-row ${styles.box}`} aria-labelledby="mise-en-route">
       <div className={styles.head}>
-        <h2 id="mise-en-route" className={styles.title}>
+        <h2 id="mise-en-route" className="spine-title">
           Mise en route
         </h2>
         <span className={styles.count}>
           {count} sur {steps.length}
         </span>
+        <div className={styles.meter} aria-hidden>
+          <span style={{ width: `${(count / steps.length) * 100}%` }} />
+        </div>
       </div>
       <ol className={styles.steps}>
         {steps.map((s, i) => (

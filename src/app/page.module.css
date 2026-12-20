@@ -98,3 +98,10 @@
     margin: 4px auto 0;
   }
 }
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+}

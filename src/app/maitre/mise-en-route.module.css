@@ -1,37 +1,48 @@
+/* La liste est une rangée comme les autres (.spine-row) : titre et compteur à gauche. */
 .box {
-  display: grid;
-  gap: 16px;
-  padding: 22px 24px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--card);
+  background-color: transparent;
 }
 
 .head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.title {
-  font-size: 20px;
+  display: grid;
+  align-content: start;
+  gap: 6px;
 }
 
 .count {
+  font-size: 14px;
   font-weight: 700;
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
 
+.meter {
+  width: 100%;
+  max-width: 160px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--bg-2);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  background: var(--green);
+}
+
+/* Quatre étapes côte à côte dans un même cadre, séparées par des filets. */
 .steps {
   list-style: none;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -47,22 +58,25 @@
   display: grid;
   align-content: start;
   gap: 4px;
-  padding: 14px;
-  border-radius: 8px;
-  background: var(--bg);
+  padding: 16px;
+  box-shadow: -1px 0 0 var(--border), 0 -1px 0 var(--border);
 }
 
 .mark {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   margin-bottom: 6px;
-  border-radius: 6px;
-  border: 2px solid var(--border-strong);
-  background: var(--card);
+  border-radius: 4px;
+  border: 1.5px solid var(--border-strong);
   color: var(--text-2);
+  font-size: 14px;
   font-weight: 700;
+}
+
+.done {
+  background: var(--bg);
 }
 
 .done .mark {

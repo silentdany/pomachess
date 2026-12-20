@@ -113,7 +113,7 @@ export default async function MaClasse({ searchParams }: PageProps<"/classe">) {
                   me={session.id}
                 />
               </Suspense>
-              <Link href="/mes-parties" className={`card ${styles.historyLink}`}>
+              <Link href="/mes-parties" className={styles.historyLink}>
                 <span className={styles.historyIcon}>
                   <Icon name="history" size={22} />
                 </span>
@@ -159,7 +159,7 @@ function GoalCard({ goal, done, mine }: { goal: number; done: number | null; min
   const R = 42;
   const C = 2 * Math.PI * R;
   return (
-    <section className={`card ${styles.goal} ${reached ? styles.goalReached : ""}`} aria-labelledby="objectif">
+    <section className={`${styles.goal} ${reached ? styles.goalReached : ""}`} aria-labelledby="objectif">
       <h2 id="objectif" className="eyebrow">
         Objectif de la classe
       </h2>

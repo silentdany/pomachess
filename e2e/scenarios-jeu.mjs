@@ -656,7 +656,7 @@ export async function run(ctx) {
     // maitre et zoe n'ont jamais joué ; dodo a joué il y a 10 jours.
     // Contenu final de la carte (après le streaming).
     const card = [...html.matchAll(/<div hidden id="S:\d+">([\s\S]*?)<\/div><script>/g)].map((x) => text(x[1])).find((s) => s.includes("À surveiller")) ?? "";
-    assert.match(card, /\d+ \/ 1 partie entre élèves cette semaine/, card);
+    assert.match(card, /\d+ \/ 1 parties? entre élèves cette semaine, pour un objectif de 1/, card);
     const list = card.split("14 jours :")[1] ?? "";
     // carla ne joue que si le tirage de la ronde (8.1) ne l'a pas mise exempte : sa partie de suisse reste en cours.
     const carlaPlayed = (await mock("state")).games.some(

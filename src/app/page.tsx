@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { Icon } from "@/components/icon";
@@ -62,10 +63,16 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
         </div>
       </section>
 
-      <a className={`btn btn-ghost ${styles.staff}`} href="/auth/lichess?espace=maitre">
-        <Icon name="school" />
-        Espace maître
-      </a>
+      <nav className={styles.links} aria-label="Autres entrées">
+        <a className={`btn btn-ghost ${styles.staff}`} href="/auth/lichess?espace=maitre">
+          <Icon name="school" />
+          Espace maître
+        </a>
+        <Link className={`btn btn-ghost ${styles.staff}`} href="/aide">
+          <Icon name="help" />
+          Mode d&apos;emploi
+        </Link>
+      </nav>
     </main>
   );
 }

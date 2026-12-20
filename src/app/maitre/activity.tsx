@@ -34,11 +34,13 @@ export async function ActivityCard({
           Lichess n&apos;a pas tout donné : chiffres incomplets.
         </p>
       )}
-      <p>
+      <p className={styles.goalLine}>
         <strong className={styles.goalNumber}>
           {done} / {goal}
-        </strong>{" "}
-        {goal > 1 ? "parties" : "partie"} entre élèves cette semaine.
+        </strong>
+        <span>
+          {done > 1 ? "parties" : "partie"} entre élèves cette semaine, pour un objectif de {goal}.
+        </span>
       </p>
       <div
         className={styles.bar}
@@ -78,9 +80,12 @@ export async function ActivityCard({
 export function ActivityFrame({ children }: { children?: ReactNode }) {
   return (
     <section aria-labelledby="activite" className={styles.card}>
-      <h2 id="activite" className={styles.cardTitle}>
-        <Icon name="target" /> Activité
-      </h2>
+      <div className={styles.cardHead}>
+        <h2 id="activite" className={styles.cardTitle}>
+          Activité
+        </h2>
+        <p className={styles.cardNote}>Parties lues sur Lichess, jamais gardées.</p>
+      </div>
       {children ?? (
         <p className={styles.muted}>
           <span className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} /> Lecture des parties sur
