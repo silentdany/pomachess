@@ -175,13 +175,13 @@ a.item:hover {
 .boardColumn {
   display: grid;
   gap: 10px;
-  width: min(92vw, calc(100dvh - 260px), 620px);
+  width: min(92vw, calc(100svh - 260px), 620px);
 }
 
 .boardFrame {
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 10px;
+  border-radius: 4px;
   box-shadow:
     0 0 0 6px var(--card),
     0 0 0 7px var(--border),
@@ -191,8 +191,6 @@ a.item:hover {
 .board {
   width: 100%;
   height: 100%;
-  border-radius: 6px;
-  overflow: hidden;
 }
 
 .player {

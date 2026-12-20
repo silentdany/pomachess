@@ -210,13 +210,23 @@ export function Plateau({ gameId }: { gameId: string }) {
       draggable: { showGhost: true },
       movable: { free: false, showDests: true, events: { after: (o, d) => onUserMove.current(o, d) } },
     });
-    return () => cg.current?.destroy();
+    // Chessground garde la position du plateau en mémoire et ne la relit qu'au défilement ou
+    // quand le plateau change de taille. Si la page bouge autour (bandeau, avis, barre qui
+    // apparaît), on lui fait relire sa position, sinon les clics tombent à côté.
+    const page = boardEl.current.closest(`.${styles.layout}`) ?? document.body;
+    const observer = new ResizeObserver(() => cg.current?.state.dom.bounds.clear());
+    observer.observe(page);
+    return () => {
+      observer.disconnect();
+      cg.current?.destroy();
+    };
   }, []);
 
   useEffect(() => {
     if (!cg.current || !position || !info) return;
     const custom = new Map<Key, string>();
     for (const sq of position.lastMove ?? []) custom.set(sq, squareIsLight(sq) ? "lm-light" : "lm-dark");
+    cg.current.state.dom.bounds.clear();
     cg.current.set({
       fen: position.chess.fen(),
       orientation: info.color,
@@ -297,7 +307,8 @@ export function Plateau({ gameId }: { gameId: string }) {
       </Link>
 
       <div className={styles.boardColumn}>
-        {info && opponent && opponentColor && (
+        {/* Les barres gardent leur place avant l'arrivée de la partie : le plateau ne bouge pas. */}
+        {info && opponent && opponentColor ? (
           <PlayerBar
             id={opponent.id}
             name={opponent.name}
@@ -305,6 +316,8 @@ export function Plateau({ gameId }: { gameId: string }) {
             clock={info.clock ? clockOf(opponentColor) : null}
             active={playing && turn === opponentColor}
           />
+        ) : (
+          <div className={styles.player} aria-hidden />
         )}
         <div className={styles.boardWrap}>
           <div ref={boardEl} className={`pomaboard ${styles.board}`} />
@@ -336,7 +349,7 @@ export function Plateau({ gameId }: { gameId: string }) {
             </div>
           )}
         </div>
-        {info && me && (
+        {info && me ? (
           <PlayerBar
             id={me.id}
             name="Toi"
@@ -344,6 +357,8 @@ export function Plateau({ gameId }: { gameId: string }) {
             clock={info.clock ? clockOf(info.color) : null}
             active={playing && turn === info.color}
           />
+        ) : (
+          <div className={styles.player} aria-hidden />
         )}
       </div>
 
@@ -542,7 +557,7 @@ function PlayerBar({
     <div className={styles.player}>
       <Avatar id={id} name={name === "Toi" ? id : name} size={40} />
       <span className={styles.playerName}>
-        {name}
+        <span className={styles.playerLabel}>{name}</span>
         <span className={styles.playerColor}>
           <span className={`${styles.colorDot} ${styles[color]}`} aria-hidden />
           {color === "white" ? "Blancs" : "Noirs"}
