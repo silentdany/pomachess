@@ -18,7 +18,7 @@ function reset(seed = {}) {
   teams = new Map(
     Object.entries(seed.teams ?? {}).map(([id, t]) => [
       id,
-      { id, leaders: new Set(t.leaders ?? []), members: new Set(t.members ?? []), requests: new Map() },
+      { id, open: t.open === true, leaders: new Set(t.leaders ?? []), members: new Set(t.members ?? []), requests: new Map() },
     ]),
   );
   tokens = new Map();
@@ -356,6 +356,17 @@ async function handle(req, res) {
   if (path === "/api/games/export/_ids" && method === "POST") {
     const ids = (await readBody(req)).split(",");
     return ndjson(res, ids.flatMap((id) => (games.has(id) ? [gameJson(games.get(id), false)] : [])));
+  }
+  if ((m = /^\/api\/team\/([^/]+)$/.exec(path)) && method === "GET") {
+    const t = teams.get(m[1]);
+    if (!t) return json(res, 404, { error: "Not found" });
+    return json(res, 200, {
+      id: t.id,
+      name: t.id,
+      open: t.open,
+      leaders: [...t.leaders].map((id) => ({ id, name: users.get(id)?.name ?? id })),
+      nbMembers: t.members.size,
+    });
   }
   if ((m = /^\/api\/swiss\/([A-Za-z0-9]+)$/.exec(path)) && method === "GET") {
     const s = swisses.get(m[1]);

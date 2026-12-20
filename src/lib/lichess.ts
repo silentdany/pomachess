@@ -9,7 +9,7 @@ const LOCAL_URL = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{2,5})?$/;
 export const LICHESS_URL = LOCAL_URL.test(process.env.LICHESS_URL ?? "")
   ? process.env.LICHESS_URL!
   : "https://lichess.org";
-const USER_AGENT = "pomachess/0.1 (Echecs en classe)";
+const USER_AGENT = "pomachess/0.1 (+https://pomachess.accura.dev)";
 
 export type Space = "eleve" | "maitre";
 
@@ -250,6 +250,30 @@ export async function answerTeamRequest(
     token,
     method: "POST",
   });
+}
+
+export type TeamInfo = { id: string; name: string; open: boolean; leaders: string[] };
+
+/** Fiche publique d'une équipe (sans token), ou null si elle n'existe pas. */
+export async function getTeam(teamId: string): Promise<TeamInfo | null> {
+  let text: string;
+  try {
+    text = await call(`/api/team/${encodeURIComponent(teamId)}`, {});
+  } catch (error) {
+    if (error instanceof LichessError && error.status === 404) return null;
+    throw error;
+  }
+  const data: unknown = JSON.parse(text);
+  if (!isRecord(data) || typeof data.id !== "string") return null;
+  const leaders = Array.isArray(data.leaders)
+    ? data.leaders.flatMap((l) => (isRecord(l) && typeof l.id === "string" ? [l.id] : []))
+    : [];
+  return {
+    id: data.id,
+    name: typeof data.name === "string" ? data.name : data.id,
+    open: data.open === true,
+    leaders,
+  };
 }
 
 // ---------- Statuts ----------

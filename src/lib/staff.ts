@@ -28,15 +28,21 @@ async function staffRow(lichessId: string) {
   return row ?? null;
 }
 
+/** L'école dont ce compte est maître, ou null. */
+export async function schoolOfStaff(lichessId: string) {
+  return (await staffRow(lichessId))?.school ?? null;
+}
+
 /**
- * Pour une page de l'espace maître. Pas de session : accueil. Pas maître : Ma classe.
- * Entré comme élève : `espace` (le token n'a pas les scopes d'équipe).
+ * Pour une page de l'espace maître. Pas de session : accueil. Pas maître : Ma classe,
+ * ou la création d'une école si le compte est entré par « Espace maître ».
+ * Maître entré comme élève : `espace` (le token n'a pas les scopes d'équipe).
  */
 export async function requireStaff(): Promise<{ ok: true; ctx: StaffContext } | { ok: false; reason: "espace" }> {
   const session = await getSession();
   if (!session) redirect("/");
   const row = await staffRow(session.id);
-  if (!row) redirect("/classe");
+  if (!row) redirect(session.space === "maitre" ? "/maitre/ecole" : "/classe");
   if (session.space !== "maitre") return { ok: false, reason: "espace" };
   return { ok: true, ctx: { session, school: row.school, role: row.role } };
 }

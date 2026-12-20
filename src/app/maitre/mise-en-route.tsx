@@ -1,0 +1,88 @@
+import Link from "next/link";
+
+import { Icon } from "@/components/icon";
+
+import styles from "./mise-en-route.module.css";
+
+// Liste de mise en route du tableau de bord : chaque étape se coche toute seule d'après
+// l'état réel (club, groupes, élèves placés). Elle disparaît quand l'école est prête.
+
+type Step = { title: string; text: string; done: boolean; href?: string; external?: boolean; cta?: string };
+
+export function MiseEnRoute({
+  teamId,
+  hasMembers,
+  hasGroups,
+  hasPlaced,
+}: {
+  teamId: string;
+  hasMembers: boolean;
+  hasGroups: boolean;
+  hasPlaced: boolean;
+}) {
+  const steps: Step[] = [
+    {
+      title: "Comptes élèves",
+      text: "Dans Lichess Classes, mode enfant activé.",
+      done: hasMembers,
+      href: "https://lichess.org/class",
+      external: true,
+      cta: "Lichess Classes",
+    },
+    {
+      title: "Élèves dans le club",
+      text: "Chacun demande à rejoindre le club. Vous acceptez ici.",
+      done: hasMembers,
+      href: `https://lichess.org/team/${teamId}`,
+      external: true,
+      cta: "Page du club",
+    },
+    { title: "Un groupe", text: "Une classe, un créneau ou un niveau.", done: hasGroups, href: "#groupes", cta: "Créer" },
+    { title: "Élèves placés", text: "Ajoutez-les depuis la page du groupe.", done: hasPlaced },
+  ];
+  const count = steps.filter((s) => s.done).length;
+  if (count === steps.length) return null;
+
+  return (
+    <section className={styles.box} aria-labelledby="mise-en-route">
+      <div className={styles.head}>
+        <h2 id="mise-en-route" className={styles.title}>
+          Mise en route
+        </h2>
+        <span className={styles.count}>
+          {count} sur {steps.length}
+        </span>
+      </div>
+      <ol className={styles.steps}>
+        {steps.map((s, i) => (
+          <li key={s.title} className={s.done ? `${styles.step} ${styles.done}` : styles.step}>
+            <span className={styles.mark} aria-hidden>
+              {s.done ? <Icon name="check" size={18} /> : i + 1}
+            </span>
+            <span className={styles.stepTitle}>
+              {s.title}
+              <span className="sr-only">{s.done ? " (fait)" : " (à faire)"}</span>
+            </span>
+            <span className={styles.stepText}>{s.text}</span>
+            {!s.done &&
+              s.href &&
+              (s.external ? (
+                <a href={s.href} target="_blank" rel="noreferrer" className={styles.link}>
+                  {s.cta} <Icon name="external" size={14} />
+                </a>
+              ) : (
+                <a href={s.href} className={styles.link}>
+                  {s.cta} <Icon name="chevron-right" size={14} />
+                </a>
+              ))}
+          </li>
+        ))}
+      </ol>
+      <p className={styles.foot}>
+        <Icon name="printer" size={16} />
+        Pour les familles, un mot tout prêt à imprimer :{" "}
+        <Link href="/maitre/familles">Mot aux familles</Link>
+      </p>
+    </section>
+  );
+}

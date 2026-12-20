@@ -1,14 +1,11 @@
 .page {
-  min-height: 100dvh;
+  min-height: 100svh;
   display: grid;
   place-items: center;
   align-content: center;
   gap: 20px;
   padding: 24px;
-  background:
-    radial-gradient(1200px 600px at 10% -10%, #f1e6cd 0%, transparent 60%),
-    radial-gradient(900px 500px at 110% 110%, #e3eee5 0%, transparent 60%),
-    var(--bg);
+  background: var(--bg);
 }
 
 .hero {
@@ -16,21 +13,22 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  gap: 40px;
-  padding: 40px;
-  border-radius: 32px;
+  gap: 48px;
+  padding: 44px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
   background: var(--card);
-  box-shadow: var(--shadow);
 }
 
 .board {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   aspect-ratio: 1;
-  border-radius: 20px;
+  border-radius: 4px;
   overflow: hidden;
-  box-shadow: 0 2px 0 var(--green-700), var(--shadow);
-  transform: rotate(-4deg);
+  box-shadow:
+    0 0 0 6px var(--card),
+    0 0 0 7px var(--border);
 }
 
 .board span {
@@ -53,12 +51,20 @@
 
 .text {
   display: grid;
-  gap: 16px;
+  gap: 14px;
+  justify-items: start;
+}
+
+.mark {
+  display: block;
+  margin-bottom: 6px;
 }
 
 .title {
   font-size: clamp(32px, 5vw, 44px);
+  font-weight: 400;
   color: var(--green);
+  letter-spacing: -0.02em;
 }
 
 .tagline {
@@ -82,8 +88,13 @@
     text-align: center;
   }
 
+  .text {
+    justify-items: center;
+  }
+
   .board {
-    width: min(240px, 70%);
-    margin: 8px auto 0;
+    order: 2;
+    width: min(220px, 70%);
+    margin: 4px auto 0;
   }
 }

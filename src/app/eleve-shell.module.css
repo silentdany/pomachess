@@ -34,17 +34,7 @@
 
 .logo {
   flex: none;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--green);
-  color: #fff;
-  font-family: "Noto Sans Symbols 2", "Segoe UI Symbol", "Apple Symbols", serif;
-  font-size: 26px;
-  line-height: 1;
-  box-shadow: 0 2px 0 var(--green-700);
+  display: block;
 }
 
 .brandText {
@@ -53,7 +43,7 @@
 }
 
 .brandName {
-  font-weight: 700;
+  font-weight: 400;
   color: var(--green);
   line-height: 1.2;
 }

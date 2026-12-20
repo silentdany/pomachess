@@ -27,16 +27,11 @@
 }
 
 .logo {
-  display: grid;
-  place-items: center;
   flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--accent);
-  color: var(--green);
-  font-size: 24px;
-  line-height: 1;
+  display: block;
+  /* Sur la barre verte, un liseré crème garde le contour des cases vertes du logo. */
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px var(--sq-light);
 }
 
 .brandText {
@@ -45,7 +40,7 @@
 }
 
 .brandName {
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .brandSub {
@@ -740,4 +735,20 @@ p.small {
 .table .actions {
   flex-wrap: nowrap;
   white-space: nowrap;
+}
+
+/* Impression (mot aux familles) : seulement la page, sans le menu. */
+@media print {
+  .shell {
+    display: block;
+    min-height: 0;
+    background: #fff;
+  }
+  .nav {
+    display: none;
+  }
+  .main {
+    width: auto;
+    padding: 0;
+  }
 }

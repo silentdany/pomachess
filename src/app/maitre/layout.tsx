@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { signOut } from "@/app/auth/actions";
 import { Icon } from "@/components/icon";
+import { LogoMark } from "@/components/logo";
 
 import styles from "./maitre.module.css";
 import { MaitreNav } from "./ui";
@@ -14,11 +15,11 @@ export default function MaitreLayout({ children }: LayoutProps<"/maitre">) {
     <div className={styles.shell}>
       <nav aria-label="Espace maître" className={styles.nav}>
         <div className={styles.brand}>
-          <span className={styles.logo} aria-hidden>
-            ♞
-          </span>
+          <LogoMark size={40} className={styles.logo} />
           <span className={styles.brandText}>
-            <span className={styles.brandName}>Échecs en classe</span>
+            <span className={styles.brandName}>
+              <b>Poma</b>Chess
+            </span>
             <span className={styles.brandSub}>Espace maître</span>
           </span>
         </div>

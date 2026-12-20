@@ -1,4 +1,6 @@
-# Échecs en classe
+# PomaChess
+
+Nom du site : **PomaChess** (pomachess.accura.dev). Logo : un pion sur un damier 2 × 2, couleurs inversées case par case (`src/components/logo.tsx`, `src/app/icon.svg`).
 
 Plateforme d'échecs pour les élèves d'une école primaire. Les enfants jouent chez eux, entre copains de l'école, sous la responsabilité de leurs parents. Le maître organise des groupes, des règles et des tournois.
 
@@ -24,6 +26,7 @@ Maquettes : https://claude.ai/artifact/FDGRecNi4FduN2uHGvNeDi
 - **Comptes élèves** : créés par le maître via Lichess Classes, avec le kid mode. On ne crée jamais de compte.
 - **Connexion** : OAuth Lichess en PKCE. Le serveur vérifie le token avec `GET /api/account` et récupère l'id Lichess. C'est notre seule identité.
 - **Scopes** (noms vérifiés dans la spec OpenAPI Lichess, voir `src/lib/lichess.ts`) : demander le minimum par espace. Élève : `board:play`, `challenge:read`, `challenge:write`, `tournament:write` (rejoindre ou quitter un suisse). Maître : en plus `team:read`, `team:lead`, `challenge:bulk` (inutilisé pour l'instant) et `tournament:write` (création des suisses). L'espace est choisi à la connexion (« Entrer avec Lichess » ou « Espace maître ») ; le droit maître vient seulement de la table `staff`.
+- **Création d'une école (décidé)** : un maître sans école, entré par « Espace maître », arrive sur `/maitre/ecole`. Il colle le lien de son club ; le serveur lit la fiche publique de l'équipe (`GET /api/team/{id}`, sans token) et n'accepte que si le maître en est chef et si l'équipe est fermée (`open: false`). Puis il crée l'école et la ligne `staff` (rôle `teacher`) ensemble. Un club ne se relie qu'à une seule école. On ne stocke que le nom, l'id du club et le fuseau.
 - **Session** : cookie `session` httpOnly, chiffré en AES-256-GCM (`SESSION_SECRET`), 30 jours au plus. Déconnexion = révocation du token (`DELETE /api/token`). Client OAuth non enregistré, `client_id` = `pomachess`, retour sur `/auth/callback`.
 - **User-Agent** : obligatoire sur chaque appel à Lichess.
 - **Club de l'école** : une équipe Lichess fermée. Roster via l'API Teams (membres, demandes d'adhésion, retrait).
@@ -93,6 +96,7 @@ Les règles sont appliquées dans notre appli : liste des copains visibles, bout
 ### Élève (tablette d'abord, puis téléphone)
 
 1. **Connexion** : un seul bouton "Entrer avec Lichess".
+   - **Découverte** (`src/app/bienvenue.tsx`) : quatre écrans dessinés à la première visite, puis à la demande par le bouton « ? » de l'en-tête. Le souvenir « déjà vu » reste dans le navigateur (localStorage), jamais en base.
 2. **Ma classe** : bannière de défi reçu (Jouer / Pas maintenant), grille des copains autorisés avec statut (en ligne, en partie, hors ligne) et bouton Défier, objectif commun de la classe.
 3. **Défi reçu** : plein écran, Oui ou Pas maintenant.
 4. **Partie** : plateau, adversaire et pendules, rappel du dernier coup, Proposer nulle et Abandonner (avec confirmation). Mention "Pas de messages pendant les parties."
@@ -101,9 +105,11 @@ Les règles sont appliquées dans notre appli : liste des copains visibles, bout
 
 ### Maître (ordinateur, responsive)
 
-1. **Tableau de bord** : chiffres de la semaine, groupes avec activité, demandes d'adhésion, élèves qui décrochent, prochain événement.
+0. **Créer votre école** (`/maitre/ecole`) : trois étapes (club Lichess fermé, comptes dans Lichess Classes, lien du club) et le formulaire.
+1. **Tableau de bord** : chiffres de la semaine, groupes avec activité, demandes d'adhésion, élèves qui décrochent, prochain événement. Tant que l'école n'est pas prête, une liste « Mise en route » se coche d'après l'état réel (membres du club, groupes, élèves placés).
 2. **Groupe** : tableau des élèves (parties sur 7 jours, dernière partie, statut, pause / réactiver) et règles du groupe.
 3. **Événement** : appariements de la ronde, résultats en direct, classement provisoire (maîtres seulement).
+4. **Mot aux familles** (`/maitre/familles`) : une page A4 à imprimer, vouvoiement, avec l'adresse du site, le club, les horaires de l'école, ce que l'appli garantit et ses limites (règles seulement dans l'appli, refus des défis seulement appli ouverte).
 
 ## Design
 

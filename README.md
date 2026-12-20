@@ -1,4 +1,4 @@
-# Échecs en classe
+# PomaChess
 
 Une couche « classe » par-dessus Lichess pour les élèves d'une école primaire. Le brief complet et les règles sont dans [CLAUDE.md](CLAUDE.md).
 

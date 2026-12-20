@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { getSchoolRule, NO_RULE } from "@/lib/groups";
 import { requireStaff } from "@/lib/staff";
@@ -32,6 +33,9 @@ export default async function Reglages() {
             {ctx.school.name} · fuseau {ctx.school.timezone}
           </p>
         </div>
+        <Link href="/maitre/familles" className="btn btn-ghost">
+          <Icon name="printer" /> Mot aux familles
+        </Link>
       </header>
 
       <div className={styles.columns}>

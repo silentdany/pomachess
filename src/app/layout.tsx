@@ -9,7 +9,8 @@ const lexend = Lexend({
 });
 
 export const metadata: Metadata = {
-  title: "Échecs en classe",
+  title: { template: "%s · PomaChess", default: "PomaChess" },
+  applicationName: "PomaChess",
   description: "Jouer aux échecs entre copains de l'école.",
 };
 

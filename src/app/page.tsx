@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { Icon } from "@/components/icon";
+import { LogoMark } from "@/components/logo";
 import { getSession } from "@/lib/session";
 
 import styles from "./page.module.css";
@@ -39,7 +40,10 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
         </div>
 
         <div className={styles.text}>
-          <h1 className={styles.title}>Échecs en classe</h1>
+          <LogoMark size={64} className={styles.mark} />
+          <h1 className={styles.title}>
+            <b>Poma</b>Chess
+          </h1>
           <p className={styles.tagline}>Joue aux échecs avec les copains de ton école.</p>
 
           {message && (

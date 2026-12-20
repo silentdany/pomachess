@@ -41,14 +41,20 @@ const ok = (r) => assert.ok(r.result?.ok, `action refusée : ${JSON.stringify(r.
 // « fresh » change à chaque lancement : le cache d'activité (indexé par la liste des
 // élèves) est alors relu au lieu de resservir celui d'un lancement précédent.
 const fresh = `n${Date.now().toString(36)}`;
-const USERS = ["maitre", "alice", "bob", "carla", "dodo", "zoe", fresh].map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) }));
+const USERS = ["maitre", "alice", "bob", "carla", "dodo", "zoe", "prof2", "prof3", fresh].map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) }));
 await mock("reset", {
   users: USERS,
-  teams: { [TEAM]: { leaders: ["maitre"], members: ["maitre", "alice", "bob", "carla", "dodo", fresh] } },
+  teams: {
+    [TEAM]: { leaders: ["maitre"], members: ["maitre", "alice", "bob", "carla", "dodo", fresh] },
+    // Onboarding maître : un club fermé à relier, et un club ouvert (refusé).
+    clubneuf: { leaders: ["prof2", "prof3"], members: ["prof2"] },
+    clubouvert: { leaders: ["prof2"], members: ["prof2"], open: true },
+  },
 });
 await sql`delete from schools where lichess_team_id = ${TEAM}`;
 const [school] = await sql`insert into schools (name, lichess_team_id, timezone) values ('École test', ${TEAM}, 'Europe/Paris') returning id`;
-await sql`delete from staff where lichess_id = 'maitre'`;
+await sql`delete from staff where lichess_id in ('maitre', 'prof2', 'prof3')`;
+await sql`delete from schools where lichess_team_id in ('clubneuf', 'clubouvert')`;
 await sql`insert into staff (lichess_id, school_id, role) values ('maitre', ${school.id}, 'teacher')`;
 
 const maitre = new Browser("maitre");
@@ -226,6 +232,95 @@ await t("3.x", "un élève ne peut pas appeler une action du maître", async () 
   const r = await alice.action("/classe", "maitre/actions.ts#creerGroupe", [null, (() => { const f = new FormData(); f.set("nom", "Pirate"); return f; })()]);
   assert.notEqual(r.result?.ok, true);
   assert.equal(await groupId("Pirate"), undefined);
+});
+
+// ---------- 12. Onboarding maître ----------
+
+function ecoleForm(nom, club, fuseau = "Europe/Paris") {
+  const f = new FormData();
+  f.set("nom", nom);
+  f.set("club", club);
+  f.set("fuseau", fuseau);
+  return f;
+}
+
+await t("12.1", "maître sans école : renvoyé vers « Créer votre école »", async () => {
+  const b = new Browser("prof2");
+  const to = await b.login("prof2", "maitre");
+  assert.match(to, /\/maitre$/);
+  const p = await b.page("/maitre");
+  assert.match(p.location ?? "", /\/maitre\/ecole$/);
+  const e = await b.page("/maitre/ecole");
+  has(e.html, "Créer votre école");
+  has(e.html, "Lichess Classes");
+  // Un élève sans école reste côté élève.
+  const eleve = new Browser("prof3-eleve");
+  await eleve.login("prof3");
+  assert.match((await eleve.page("/maitre")).location ?? "", /\/classe$/);
+});
+
+await t("12.2", "création refusée : lien faux, club inconnu, pas chef, club ouvert", async () => {
+  const b = new Browser("prof2-refus");
+  await b.login("prof2", "maitre");
+  const tries = [
+    ["pas un lien !", "Collez le lien"],
+    ["lichess.org/team/inconnu", "n'existe pas"],
+    [`lichess.org/team/${TEAM}`, "chef de ce club"],
+    ["https://lichess.org/team/clubouvert", "ouvert à tous"],
+  ];
+  for (const [club, msg] of tries) {
+    const r = await b.action("/maitre/ecole", "maitre/ecole/actions.ts#creerEcole", [null, ecoleForm("École Test", club)]);
+    assert.equal(r.result?.ok, false, `acceptée : ${club}`);
+    assert.ok(r.result.message.includes(msg), `message inattendu pour ${club} : ${r.result.message}`);
+  }
+  const bad = await b.action("/maitre/ecole", "maitre/ecole/actions.ts#creerEcole", [null, ecoleForm("École Test", "clubneuf", "Mars/Olympus")]);
+  assert.equal(bad.result?.ok, false, "fuseau inconnu accepté");
+  const [n] = await sql`select count(*)::int as n from staff where lichess_id = 'prof2'`;
+  assert.equal(n.n, 0);
+});
+
+await t("12.3", "création : école et maître enregistrés, mise en route affichée", async () => {
+  const b = new Browser("prof2-ok");
+  await b.login("prof2", "maitre");
+  const r = await b.action("/maitre/ecole", "maitre/ecole/actions.ts#creerEcole", [
+    null,
+    ecoleForm("  École des Tilleuls ", "https://lichess.org/team/clubneuf/members", "Indian/Reunion"),
+  ]);
+  assert.match(r.redirect ?? "", /\/maitre(;|$)/, JSON.stringify(r.result));
+  const [row] = await sql`select s.name, s.timezone, st.role from schools s join staff st on st.school_id = s.id
+    where s.lichess_team_id = 'clubneuf' and st.lichess_id = 'prof2'`;
+  assert.deepEqual(row, { name: "École des Tilleuls", timezone: "Indian/Reunion", role: "teacher" });
+  const p = await b.page("/maitre");
+  has(p.html, "Mise en route");
+  has(p.html, "0 sur 4");
+  has(p.html, "Mot aux familles");
+  // Revenir sur la page de création : renvoyé au tableau de bord.
+  assert.match((await b.page("/maitre/ecole")).location ?? "", /\/maitre$/);
+});
+
+await t("12.4", "club déjà relié, et élève qui tente l'action : refusés", async () => {
+  const b = new Browser("prof3-double");
+  await b.login("prof3", "maitre");
+  const r = await b.action("/maitre/ecole", "maitre/ecole/actions.ts#creerEcole", [null, ecoleForm("Autre", "clubneuf")]);
+  assert.equal(r.result?.ok, false);
+  assert.ok(r.result.message.includes("déjà relié"), r.result.message);
+  const e = new Browser("prof3-eleve2");
+  await e.login("prof3");
+  const r2 = await e.action("/classe", "maitre/ecole/actions.ts#creerEcole", [null, ecoleForm("Pirate", "clubneuf")]);
+  assert.notEqual(r2.result?.ok, true);
+  const [n] = await sql`select count(*)::int as n from staff where lichess_id = 'prof3'`;
+  assert.equal(n.n, 0);
+});
+
+await t("12.5", "école prête : plus de mise en route ; mot aux familles complet", async () => {
+  hasNot((await maitre.page("/maitre")).html, "Mise en route");
+  const p = await maitre.page("/maitre/familles");
+  has(p.html, "Votre enfant joue aux échecs avec sa classe");
+  has(p.html, `lichess.org/team/${TEAM}`);
+  has(p.html, "École test");
+  has(p.html, "Aucun message.");
+  has(p.html, "quand l'appli est ouverte");
+  assert.match((await alice.page("/maitre/familles")).location ?? "", /\/classe$/);
 });
 
 // ---------- bilan ----------

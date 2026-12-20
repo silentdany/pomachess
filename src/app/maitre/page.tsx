@@ -12,6 +12,7 @@ import { creerGroupe, repondreDemande } from "./actions";
 import { ActivityCard, ActivityFrame } from "./activity";
 import { EntrerMaitre } from "./entrer-maitre";
 import styles from "./maitre.module.css";
+import { MiseEnRoute } from "./mise-en-route";
 import { ActionButton, StatusForm } from "./ui";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
@@ -64,6 +65,14 @@ export default async function TableauDeBord() {
           <Icon name="trophy" /> Lancer une ronde
         </Link>
       </header>
+
+      <MiseEnRoute
+        teamId={ctx.school.lichessTeamId}
+        // Club illisible (Lichess en panne) : on ne prétend pas que rien n'est fait.
+        hasMembers={club.kind !== "ok" || club.members.some((m) => m.id !== ctx.session.id)}
+        hasGroups={groups.length > 0}
+        hasPlaced={placed.size > 0}
+      />
 
       <section aria-label="Chiffres" className={styles.stats}>
         <Stat icon="users" value={placed.size} label="élèves dans un groupe" />

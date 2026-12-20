@@ -4,7 +4,9 @@ import type { ReactNode } from "react";
 import { signOut } from "@/app/auth/actions";
 import { Avatar } from "@/components/avatar";
 import { Icon, type IconName } from "@/components/icon";
+import { LogoMark } from "@/components/logo";
 
+import { AideButton, Bienvenue } from "./bienvenue";
 import styles from "./eleve-shell.module.css";
 
 type Tab = "classe" | "parties";
@@ -34,11 +36,11 @@ export function EleveShell({
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <Link href="/classe" className={styles.brand}>
-            <span className={styles.logo} aria-hidden>
-              ♞
-            </span>
+            <LogoMark size={40} className={styles.logo} />
             <span className={styles.brandText}>
-              <span className={styles.brandName}>Échecs en classe</span>
+              <span className={styles.brandName}>
+                <b>Poma</b>Chess
+              </span>
               {school && <span className={styles.brandSchool}>{school}</span>}
             </span>
           </Link>
@@ -58,6 +60,7 @@ export function EleveShell({
           </nav>
 
           <div className={styles.me}>
+            <AideButton />
             <Avatar id={me.id} name={me.name} size={36} />
             <span className={styles.meName}>{me.name}</span>
             <form action={signOut}>
@@ -84,6 +87,8 @@ export function EleveShell({
           </Link>
         ))}
       </nav>
+
+      <Bienvenue />
     </div>
   );
 }

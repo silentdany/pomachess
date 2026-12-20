@@ -1,4 +1,4 @@
-/* Système de design « Échecs en classe ».
+/* Système de design « PomaChess ».
    Couleurs du CLAUDE.md, plus quelques teintes dérivées. Composants partagés en classes
    globales simples (btn, card, pill, field…) ; la mise en page reste dans les CSS modules. */
 
@@ -557,4 +557,14 @@ ol {
     border-right-color: currentColor;
     opacity: 0.5;
   }
+}
+
+/* Texte lu par les lecteurs d'écran, invisible à l'œil. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
