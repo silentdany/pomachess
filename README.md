@@ -52,4 +52,4 @@ Garde-fous : `start.sh` et les scénarios s'arrêtent si `DATABASE_URL` ne vise 
 
 ## Licence
 
-Le plateau utilise `chessground` (GPL-3) : le dépôt sera publié sous GPL-3.
+PomaChess est un logiciel libre sous licence GNU GPL version 3 (voir [`LICENSE`](LICENSE)). Le plateau utilise `chessground`, lui aussi sous GPL-3.
