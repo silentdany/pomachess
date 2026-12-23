@@ -147,3 +147,16 @@ export function describeRule(rule: Rule): string {
   const who = rule.openToSchool ? "toute l'école" : "son groupe seulement";
   return `${clocks} · ${hours} · ${weekend} · ${who}`;
 }
+
+/** La même règle, en une phrase : « On joue du lundi au vendredi, de 8 h à 20 h, 10 ou 15 minutes, dans le groupe. » */
+export function ruleSentence(rule: Rule): string {
+  if (rule.clocks.length === 0) return "Choisissez au moins une cadence.";
+  if (rule.playFrom !== null && rule.playUntil !== null && !(rule.playFrom < rule.playUntil)) {
+    return "L'heure de fin doit venir après l'heure de début.";
+  }
+  const clocks = rule.clocks.map(String);
+  const list = clocks.length > 1 ? `${clocks.slice(0, -1).join(", ")} ou ${clocks.at(-1)}` : clocks[0];
+  const who = rule.openToSchool ? "avec toute l'école" : "dans le groupe";
+  const when = windowText(rule) + (rule.playFrom && rule.playUntil ? "" : ", à toute heure");
+  return `On joue ${when}, ${list} minutes, ${who}.`;
+}

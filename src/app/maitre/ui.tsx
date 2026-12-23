@@ -58,12 +58,15 @@ export function ActionButton({
   variant = "secondary",
   icon,
   confirm,
+  blocked,
 }: {
   action: () => Promise<ActionResult>;
   label: string;
   variant?: keyof typeof VARIANTS;
   icon?: IconName;
   confirm?: { question: string; yes: string };
+  /** Pourquoi ce n'est pas possible maintenant : bouton éteint, raison écrite à côté. */
+  blocked?: string;
 }) {
   const [pending, start] = useTransition();
   const [asking, setAsking] = useState(false);
@@ -95,12 +98,13 @@ export function ActionButton({
       <button
         type="button"
         className={VARIANTS[variant]}
-        disabled={pending}
+        disabled={pending || blocked !== undefined}
         onClick={() => (confirm ? setAsking(true) : run())}
       >
         {pending ? <span className="spinner" style={{ width: 16, height: 16, borderWidth: 2 }} /> : icon && <Icon name={icon} size={18} />}
         {label}
       </button>
+      {blocked && <span className={styles.small}>{blocked}</span>}
       {error && (
         <span className={styles.error} role="alert">
           {error}

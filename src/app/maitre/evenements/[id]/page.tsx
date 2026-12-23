@@ -211,7 +211,18 @@ async function Swiss({
           {info && status === "running" ? `Ronde ${info.round} sur ${info.nbRounds}` : STATUS_LABEL[status]}
         </span>
         {status === "running" && (
-          <ActionButton action={lancerRondeSuivante.bind(null, event.id)} label="Lancer la ronde suivante" />
+          <ActionButton
+            action={lancerRondeSuivante.bind(null, event.id)}
+            label="Lancer la ronde suivante"
+            variant="primary"
+            blocked={
+              info && info.nbOngoing > 0
+                ? `${info.nbOngoing} ${info.nbOngoing > 1 ? "parties en cours" : "partie en cours"} : attendez la fin.`
+                : info && info.round >= info.nbRounds
+                  ? "C'était la dernière ronde."
+                  : undefined
+            }
+          />
         )}
         {status !== "finished" && (
           <ActionButton
@@ -227,6 +238,22 @@ async function Swiss({
           confirm={{ question: "Supprimer ce tournoi ?", yes: "Supprimer" }}
         />
       </div>
+
+      {info && (
+        <ol className={styles.timeline} aria-label="Rondes du tournoi">
+          {Array.from({ length: info.nbRounds }, (_, i) => {
+            const n = i + 1;
+            const current = status === "running" && n === info.round;
+            const past = status === "finished" ? n <= info.round : n < info.round;
+            return (
+              <li key={n} className={current ? styles.roundNow : past ? styles.roundDone : styles.roundNext}>
+                <strong>Ronde {n}</strong>
+                <span>{current ? "en cours" : past ? "finie" : status === "finished" ? "non jouée" : "à venir"}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
 
       {lichessDown && (
         <p className={styles.error} role="alert">
@@ -247,7 +274,9 @@ async function Swiss({
                 <li>
                   {info.nbPlayers} {info.nbPlayers > 1 ? "inscrits" : "inscrit"} · {info.nbRounds} rondes
                 </li>
-                {info.nbOngoing > 0 && <li>{info.nbOngoing} parties en cours</li>}
+                {info.nbOngoing > 0 && <li>
+                    {info.nbOngoing} {info.nbOngoing > 1 ? "parties" : "partie"} en cours
+                  </li>}
                 {info.nextRoundIn !== null && <li>Prochaine ronde dans {Math.max(0, Math.round(info.nextRoundIn / 60))} min</li>}
               </>
             )}

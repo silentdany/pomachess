@@ -15,8 +15,8 @@
   flex-direction: column;
   gap: 24px;
   padding: 20px 14px;
-  background: var(--green);
-  color: #fff;
+  background: var(--felt);
+  color: #f6f1e2;
 }
 
 .brand {
@@ -30,7 +30,7 @@
   flex: none;
   display: block;
   /* Sur la barre verte, un liseré crème garde le contour des cases vertes du logo. */
-  border-radius: 3px;
+  border-radius: 8px;
   box-shadow: 0 0 0 2px var(--sq-light);
 }
 
@@ -75,8 +75,8 @@
 
 .navCurrent,
 .navCurrent:hover {
-  background: var(--bg);
-  color: var(--green);
+  background: var(--accent);
+  color: var(--ink);
 }
 
 .signOut {
@@ -98,6 +98,7 @@
   width: min(1180px, 100%);
   padding: 32px clamp(16px, 3vw, 40px) 56px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
 }
 
@@ -167,8 +168,8 @@
 }
 
 .title {
-  font-size: clamp(26px, 3vw, 32px);
-  color: var(--green);
+  font-size: clamp(28px, 3.2vw, 36px);
+  font-weight: 800;
 }
 
 .meta {
@@ -204,7 +205,7 @@
 
 .stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--card);
@@ -240,14 +241,6 @@
 .statLabel {
   font-size: 14px;
   color: var(--text-2);
-}
-
-.statHot {
-  background: var(--accent-soft);
-}
-
-.statHot .statIcon {
-  color: var(--accent-ink);
 }
 
 /* ---------- Rangées ----------
@@ -383,13 +376,13 @@ p.small {
   overflow: hidden;
 }
 
-.groupRows > li + li {
+.groupRows li + li {
   border-top: 1px solid var(--border);
 }
 
 .groupRow {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 90px minmax(0, 1.1fr) 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.7fr) minmax(0, 0.9fr) 20px;
   align-items: center;
   gap: 16px;
   min-height: 60px;
@@ -409,7 +402,7 @@ p.small {
 
 .groupRowsHead {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) 90px minmax(0, 1.1fr) 20px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.7fr) minmax(0, 0.9fr) 20px;
   gap: 16px;
   padding: 10px 16px;
   background: var(--bg);
@@ -448,13 +441,69 @@ p.small {
   gap: 6px;
 }
 
-.num {
-  font-variant-numeric: tabular-nums;
+/* Un pion par élève : plein = a joué cette semaine. */
+.pawns {
+  display: grid;
+  gap: 4px;
+}
+
+.pawnRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.pawnRow svg {
+  width: 15px;
+  height: 20px;
+}
+
+.pawnOn {
+  fill: var(--green);
+}
+
+.pawnOff {
+  fill: #fff;
+  stroke: #7c9184;
+  stroke-width: 7;
+}
+
+/* Les règles en une phrase, à jour pendant qu'on règle. */
+.sentence {
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--sun);
+  color: var(--ink);
   font-weight: 600;
 }
 
-.unit {
-  font-weight: 400;
+/* Rondes d'un tournoi, dans l'ordre. */
+.timeline {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px;
+  margin-top: 20px;
+}
+
+.timeline li {
+  display: grid;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+}
+
+.roundDone {
+  background: var(--green);
+  color: var(--on-green);
+}
+
+.roundNow {
+  background: var(--accent);
+  color: var(--ink);
+}
+
+.roundNext {
+  background: var(--bg-2);
   color: var(--text-2);
 }
 
@@ -542,7 +591,7 @@ p.small {
 
 .bar {
   height: 10px;
-  border-radius: 2px;
+  border-radius: 999px;
   background: var(--bg-2);
   overflow: hidden;
 }
@@ -573,7 +622,7 @@ p.small {
 }
 
 .chipWarn {
-  border-color: #f0d9a4;
+  border-color: transparent;
   background: var(--accent-soft);
 }
 
@@ -610,7 +659,7 @@ p.small {
 
 .table th,
 .table td {
-  padding: 10px 14px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: middle;
@@ -814,4 +863,14 @@ p.small {
     width: auto;
     padding: 0;
   }
+}
+
+/* Page d'un événement : la barre d'actions respire sous l'en-tête. */
+.header + .actions {
+  align-items: flex-start;
+  margin-top: 20px;
+}
+
+.header + .actions > :global(.pill) {
+  min-height: var(--tap);
 }

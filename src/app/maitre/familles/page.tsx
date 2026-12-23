@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { LogoMark } from "@/components/logo";
 import { getSchoolRule, NO_RULE } from "@/lib/groups";
+import { isClassTeam } from "@/lib/lichess-class";
 import { requireStaff } from "@/lib/staff";
 
 import { EntrerMaitre } from "../entrer-maitre";
@@ -72,12 +73,15 @@ export default async function MotAuxFamilles() {
               Touchez <strong>Entrer avec Lichess</strong> et connectez-vous avec le compte donné par l&apos;enseignant.
             </span>
           </li>
-          <li>
-            <span className={styles.num}>3</span>
-            <span>
-              Sur Lichess, demandez à rejoindre le club de l&apos;école : <strong className={styles.url}>{teamUrl}</strong>
-            </span>
-          </li>
+          {/* Avec une classe Lichess, les élèves sont déjà dans l'équipe. */}
+          {!isClassTeam(ctx.school.lichessTeamId) && (
+            <li>
+              <span className={styles.num}>3</span>
+              <span>
+                Sur Lichess, demandez à rejoindre le club de l&apos;école : <strong className={styles.url}>{teamUrl}</strong>
+              </span>
+            </li>
+          )}
         </ol>
 
         <div className={styles.two}>

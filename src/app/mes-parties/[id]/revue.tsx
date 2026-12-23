@@ -1,7 +1,7 @@
 "use client";
 
 import "chessground/assets/chessground.base.css";
-import "chessground/assets/chessground.cburnett.css";
+import "../../partie/[id]/pieces.css";
 import "../../partie/[id]/board.css";
 
 import { Chessground } from "chessground";
@@ -9,6 +9,7 @@ import type { Api } from "chessground/api";
 import type { Key } from "chessground/types";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { Avatar } from "@/components/avatar";
 import { Icon } from "@/components/icon";
 import { frenchSan, replaySan, squareIsLight } from "@/lib/chess-position";
 
@@ -21,12 +22,12 @@ export function Revue({
   initialFen,
   moves,
   color,
-  names,
+  players,
 }: {
   initialFen: string | null;
   moves: string[];
   color: "white" | "black";
-  names: { white: string; black: string };
+  players: Record<"white" | "black", { id: string; name: string }>;
 }) {
   const steps = useMemo(() => replaySan(initialFen, moves), [initialFen, moves]);
   const last = steps.length - 1;
@@ -41,7 +42,7 @@ export function Revue({
       viewOnly: true,
       coordinates: true,
       orientation: color,
-      animation: { enabled: !reduced, duration: 150 },
+      animation: { enabled: !reduced, duration: 280 },
       drawable: { enabled: false },
     });
     return () => cg.current?.destroy();
@@ -52,7 +53,13 @@ export function Revue({
     if (!cg.current || !step) return;
     const custom = new Map<Key, string>();
     for (const sq of step.lastMove ?? []) custom.set(sq, squareIsLight(sq) ? "lm-light" : "lm-dark");
-    cg.current.set({ fen: step.fen, check: step.check, highlight: { lastMove: false, check: true, custom } });
+    cg.current.set({
+      fen: step.fen,
+      // Le trait dit à chessground quel roi est en échec.
+      turnColor: step.fen.split(" ")[1] === "w" ? "white" : "black",
+      check: step.check,
+      highlight: { lastMove: false, check: true, custom },
+    });
   }, [steps, ply]);
 
   // Flèches du clavier.
@@ -67,8 +74,7 @@ export function Revue({
     return () => window.removeEventListener("keydown", onKey);
   }, [last]);
 
-  const top = color === "white" ? names.black : names.white;
-  const bottom = color === "white" ? names.white : names.black;
+  const other = color === "white" ? "black" : "white";
   const current = steps[ply];
   // Coups groupés par deux : 1. e4 e5
   const pairs: { n: number; white?: number; black?: number }[] = [];
@@ -82,20 +88,14 @@ export function Revue({
   return (
     <div className={styles.review}>
       <div className={styles.boardColumn}>
-        <p className={styles.player}>
-          <span className={`${styles.colorDot} ${color === "white" ? styles.black : styles.white}`} aria-hidden />
-          {top}
-        </p>
+        <Player {...players[other]} color={other} />
         <div className={styles.boardFrame}>
           <div ref={boardEl} className={`pomaboard ${styles.board}`} />
         </div>
-        <p className={styles.player}>
-          <span className={`${styles.colorDot} ${color === "white" ? styles.white : styles.black}`} aria-hidden />
-          {bottom}
-        </p>
+        <Player {...players[color]} color={color} />
       </div>
 
-      <aside className={`card ${styles.side}`}>
+      <aside className={styles.side}>
         <p className={styles.position} aria-live="polite">
           {ply === 0
             ? "Position de départ"
@@ -146,5 +146,15 @@ export function Revue({
         </ol>
       </aside>
     </div>
+  );
+}
+
+function Player({ id, name, color }: { id: string; name: string; color: "white" | "black" }) {
+  return (
+    <p className={styles.player}>
+      <Avatar id={id} name={name} size={36} />
+      {name}
+      <span className={styles.playerColor}>{color === "white" ? "Blancs" : "Noirs"}</span>
+    </p>
   );
 }

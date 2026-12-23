@@ -3,7 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { EleveShell } from "@/app/eleve-shell";
-import { Icon, type IconName } from "@/components/icon";
+import { Avatar } from "@/components/avatar";
+import { Icon } from "@/components/icon";
 import { outcomeFor } from "@/lib/activity-logic";
 import { getUserGames, type PastGame } from "@/lib/lichess";
 import { findSchool } from "@/lib/school";
@@ -16,11 +17,11 @@ export const metadata: Metadata = { title: "Mes parties" };
 // L'historique se lit en direct sur Lichess, il n'est jamais stocké (règle 2).
 export const instant = false;
 
-const OUTCOME: Record<ReturnType<typeof outcomeFor>, { icon: IconName; label: string }> = {
-  gagnee: { icon: "trophy", label: "Gagnée" },
-  perdue: { icon: "sprout", label: "Perdue" },
-  nulle: { icon: "handshake", label: "Nulle" },
-  annulee: { icon: "undo", label: "Annulée" },
+const OUTCOME: Record<ReturnType<typeof outcomeFor>, string> = {
+  gagnee: "Gagnée",
+  perdue: "Perdue",
+  nulle: "Nulle",
+  annulee: "Annulée",
 };
 
 export default async function MesParties() {
@@ -66,10 +67,10 @@ export default async function MesParties() {
           </p>
         )}
         {games?.length === 0 && (
-          <div className={`card ${styles.empty}`}>
-            <Icon name="history" size={36} />
+          <div className={styles.empty}>
+            <Avatar id={session.id} name={session.username} size={110} />
             <p>Pas encore de partie. Va défier un copain !</p>
-            <Link className="btn btn-primary" href="/classe">
+            <Link className="btn btn-accent btn-lg" href="/classe">
               <Icon name="users" /> Mes copains
             </Link>
           </div>
@@ -82,12 +83,13 @@ export default async function MesParties() {
               const opponent = g.white.id === session.id ? g.black : g.white;
               const body = (
                 <>
-                  <span className={`${styles.badge} ${styles[outcome]}`} aria-hidden>
-                    <Icon name={OUTCOME[outcome].icon} size={22} />
-                  </span>
+                  <Avatar id={opponent.id ?? opponent.name} name={opponent.name} size={52} />
                   <span className={styles.what}>
-                    <strong>{OUTCOME[outcome].label}</strong>
-                    <span className={styles.against}>contre {opponent.name}</span>
+                    <strong className={styles.against}>contre {opponent.name}</strong>
+                    <span className={`${styles.outcome} ${styles[outcome]}`}>
+                      {outcome === "gagnee" && <Icon name="trophy" size={16} />}
+                      {OUTCOME[outcome]}
+                    </span>
                   </span>
                   <span className={styles.when}>
                     {date.format(g.createdAt)}

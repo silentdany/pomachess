@@ -18,7 +18,7 @@ export default async function Partie({ params }: PageProps<"/partie/[id]">) {
   if (!(await getSession())) redirect("/");
 
   return (
-    <main className={styles.main}>
+    <main className={`feutre ${styles.main}`}>
       <Plateau gameId={id} />
     </main>
   );

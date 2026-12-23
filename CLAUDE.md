@@ -43,11 +43,14 @@ Maquettes : https://claude.ai/artifact/FDGRecNi4FduN2uHGvNeDi
 - **Tournois suisses** : créés par le maître sur Lichess dans l'équipe, sans chat (`chatFor=0`), non classés, réservés aux élèves des groupes choisis hors pause (`conditions.allowList`). Chaque élève rejoint ou quitte (`/join`, `/withdraw`) avec son propre token depuis « Ma classe ». Les parties démarrent seules et arrivent par `stream/event`. Le relais de partie accepte un adversaire hors périmètre s'il vient d'un événement de l'école (table de ronde, ou `tournamentId` d'un suisse de ses groupes). Le classement (`/api/swiss/{id}/results`) n'est affiché qu'aux maîtres.
 - **Rate limit** : une seule requête à la fois par token. Sur un 429, attendre une minute avant de réessayer. Prévoir une file côté client. Côté serveur, `src/lib/lichess.ts` sérialise les appels par token et, après un 429, fait échouer tout de suite les appels de la même file pendant une minute (dans un même processus seulement). Chaque 429 est journalisé (méthode et début du chemin, jamais de token ni de pseudo).
 
-### À vérifier dès le début
+### Vérifié dans le code de Lichess (23/12/2026, à confirmer avec de vrais comptes)
 
-- Existe-t-il une API pour lire une Lichess Class ? Sinon, l'équipe Lichess reste la source du roster.
-- Le kid mode bloque-t-il bien le chat et le forum d'une équipe ? Un compte en kid mode peut-il rejoindre une équipe ?
-- Une partie de tournoi suisse se joue-t-elle bien par la Board API (rapide, donc en principe oui) ? `gameFull.tournamentId` porte-t-il l'id du suisse ?
+- **Lichess Classes** : pas d'API pour lire une classe. Mais une classe peut avoir une **équipe** (case « Make a Lichess team for this class » dans ses réglages) : même id que la classe (8 caractères, **majuscules et minuscules comptent**), élèves ajoutés tout seuls, fermée, membres cachés, ni chat ni forum, enseignants chefs. PomaChess accepte le lien de la classe ou celui d'un club (`teamIdFrom`). 100 élèves au plus par classe.
+- Les enseignants n'ont **pas** le droit de lire les demandes d'adhésion d'une équipe de classe : Lichess répond 400. `readClub` n'y voit pas une panne (`src/lib/staff.ts`). Textes et libellés exacts : `src/lib/lichess-class.ts`.
+- **Messages entre élèves** : la case « Permettre les messages entre élèves » de la classe laisse les élèves s'écrire sur lichess.org, même en mode enfant. Décochée par défaut. Le dire au maître partout où l'on parle de créer la classe (règle 1).
+- Mode enfant : le chat et le forum d'équipe sont bloqués. Rien ne bloque une demande pour rejoindre un club.
+- `gameFull.tournamentId` ne concerne que les arènes. Pour un suisse, l'id est `swissId`, dans l'événement `gameStart` seulement : c'est la recherche en base de `eventGameAllowed` qui autorise la partie. Le faux Lichess des tests fait pareil.
+- Un élève connecté par l'API (flux d'événements ouvert) apparaît bien en ligne.
 
 ## Stack
 
@@ -100,15 +103,15 @@ Les règles sont appliquées dans notre appli : liste des copains visibles, bout
 
 1. **Connexion** : un seul bouton "Entrer avec Lichess".
    - **Découverte** (`src/app/bienvenue.tsx`) : quatre écrans dessinés à la première visite, puis à la demande par le bouton « ? » de l'en-tête. Le souvenir « déjà vu » reste dans le navigateur (localStorage), jamais en base.
-2. **Ma classe** : bannière de défi reçu (Jouer / Pas maintenant), grille des copains autorisés avec statut (en ligne, en partie, hors ligne) et bouton Défier, objectif commun de la classe.
+2. **Ma classe** : l'échiquier des copains. On touche une case, le panneau jaune (à droite, ou en bas sur téléphone) montre le copain, le temps et un bouton Défier. Puis l'attente, la réponse, ou pourquoi ce n'est pas possible. Objectif commun : un pion avance sur huit cases et devient dame.
 3. **Défi reçu** : plein écran, Oui ou Pas maintenant.
-4. **Partie** : plateau, adversaire et pendules, rappel du dernier coup, Proposer nulle et Abandonner (avec confirmation). Mention "Pas de messages pendant les parties."
-5. **Fin de partie** : résultat, petite fête en cas de victoire, message doux en cas de défaite, Rejouer.
+4. **Partie** : plateau en pleine hauteur, bandeau jaune pour celui qui doit jouer, derniers coups, Proposer nulle et Abandonner (avec confirmation). Pas de lien « retour » pendant la partie. Mention "Pas de messages pendant les parties."
+5. **Fin de partie** : dans le panneau, la position reste visible. Petite fête en cas de victoire, « Bien joué ! » et le nombre de coups tenus en cas de défaite, Rejouer.
 6. **Mes parties** : historique simple, revue coup par coup.
 
 ### Maître (ordinateur, responsive)
 
-0. **Créer votre école** (`/maitre/ecole`) : trois étapes (club Lichess fermé, comptes dans Lichess Classes, lien du club) et le formulaire.
+0. **Créer votre école** (`/maitre/ecole`) : trois étapes (une classe Lichess, deux cases à régler, le lien de la classe) et le formulaire. Un club fermé marche aussi.
 1. **Tableau de bord** : chiffres de la semaine, groupes avec activité, demandes d'adhésion, élèves qui décrochent, prochain événement. Tant que l'école n'est pas prête, une liste « Mise en route » se coche d'après l'état réel (membres du club, groupes, élèves placés).
 2. **Groupe** : tableau des élèves (parties sur 7 jours, dernière partie, statut, pause / réactiver) et règles du groupe.
 3. **Événement** : appariements de la ronde, résultats en direct, classement provisoire (maîtres seulement).
@@ -121,18 +124,22 @@ Les règles sont appliquées dans notre appli : liste des copains visibles, bout
 
 ## Design
 
-- Police : Lexend (Google Fonts). Pièces : Noto Sans Symbols 2, ou les pièces SVG de chessground.
-- Couleurs :
-  - fond crème `#FBF6EC`, cartes `#FFFFFF`, bordures `#E8DFCC`
-  - vert principal `#1F4D3A`, texte `#1B2A22`, texte secondaire `#56665D`
-  - accent jaune `#F2B33D` (actions, pendule active, défi reçu)
-  - échiquier : cases claires `#EFE3C8`, foncées `#527C57`, dernier coup `#F3D98A` / `#BFA548`, pièce sélectionnée `#F2C14E`
-- Statuts lisibles sans la couleur : rond plein (en ligne), carré (en partie), rond vide (hors ligne), toujours avec le texte.
-- Cibles tactiles de 44 px minimum. Boutons principaux de 46 à 56 px.
-- Contraste texte 4.5:1 minimum.
-- Respecter `prefers-reduced-motion` pour les animations de fin de partie.
-- **Colonne vertébrale (mise en page)** : pas de cartes posées librement. Une page = un en-tête souligné d'un filet vert, puis des rangées (`.spine-row` dans `globals.css`, `.card` dans `maitre.module.css`) : titre et courte note dans la colonne de gauche (`--spine`), contenu à droite, filets entre rangées et filet vertical continu. Listes et tableaux dans un cadre blanc à lignes (`.rows`). Rayons sobres (4 à 12 px), pas de dégradés décoratifs, pas de liseré d'un seul côté.
-- Système de design : jetons et classes communes (`.btn`, `.card`, `.pill`, `.notice`, `.choice`, `.switch`, `.dialog`) dans `src/app/globals.css`, icônes SVG dans `src/components/icon.tsx`, pastille de pseudo dans `src/components/avatar.tsx`. Côté élève, `EleveShell` donne l'en-tête et la barre d'onglets du téléphone.
+- **L'idée** : chaque élève est une pièce d'échecs avec un visage, tirée de son pseudo (`src/lib/pieces.ts`, `Avatar`, `Face`). Yeux ouverts : il est là. Yeux baissés : il joue. Yeux fermés et pièce pâle : pas là. Toujours avec le mot écrit à côté. La classe est un échiquier, un copain par case.
+- Le même dessin sert aux pièces du plateau, sans visage (`ChessPiece`, et `pieces.css` généré par `node scripts/pieces.mjs`).
+- Police : Lexend (Google Fonts), titres en 800.
+- **Trois surfaces** (jetons dans `src/app/globals.css`, les composants ne connaissent que les jetons) :
+  - `papier`, par défaut (maître, pages publiques, fenêtres) : fond `#F2F5F0`, cartes `#FFFFFF`, lignes `#DCE4DB`, vert `#163A2C`, texte `#12251C`, secondaire `#4C5E54`
+  - `.feutre` (écrans élève) : fond `#163A2C`, cartes `#1F4A39`, texte `#F6F1E2`, secondaire `#D6E3D9`, contours `#6E917F`
+  - `.soleil` (ce qui attend une réponse : copain choisi, défi reçu, à toi de jouer, fin de partie) : fond `#F6D06B`
+  - action principale : jaune `#F6BE3B` sur le feutre, vert sur le papier et le soleil
+  - échiquier : `#F3EAD3` / `#7FA980`, dernier coup `#F7DE92` / `#D9BE5C`, sélection `#F6C443`, échec `#F0805F`
+- Un seul gros bouton par écran côté élève. Cibles tactiles de 44 px minimum, boutons principaux de 60 à 76 px.
+- Contraste texte 4.5:1 minimum. Rien ne se lit par la couleur seule.
+- `prefers-reduced-motion` : plus aucune animation.
+- La position finale reste visible en fin de partie. Confettis seulement pour une victoire.
+- **Colonne vertébrale (espace maître et pages publiques)** : pas de cartes posées librement. Une page = un en-tête souligné d'un filet vert, puis des rangées (`.spine-row` dans `globals.css`, `.card` dans `maitre.module.css`) : titre et courte note dans la colonne de gauche (`--spine`), contenu à droite, filets entre rangées et filet vertical continu. Listes et tableaux dans un cadre blanc à lignes (`.rows`). Rayons sobres (4 à 12 px), pas de dégradés décoratifs, pas de liseré d'un seul côté.
+- Côté maître : ce qui attend une action d'abord. Un pion par élève (plein : a joué ces 7 jours). Les règles se lisent en une phrase pendant qu'on les règle.
+- Classes communes (`.btn`, `.pill`, `.notice`, `.choice`, `.switch`, `.dialog`) dans `globals.css`, icônes dans `src/components/icon.tsx`. `EleveShell` donne l'en-tête et les onglets du téléphone.
 
 ## Ton et textes
 

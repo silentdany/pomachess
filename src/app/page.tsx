@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { Icon } from "@/components/icon";
 import { LogoMark } from "@/components/logo";
+import { Face } from "@/components/piece";
 import { getSession } from "@/lib/session";
 
 import styles from "./page.module.css";
@@ -20,8 +21,8 @@ const ERREURS: Record<string, string> = {
   expiree: "Reconnecte-toi.",
 };
 
-// Position décorative : quelques pièces sur un coin d'échiquier.
-const PIECES: Record<number, string> = { 2: "♚", 7: "♞", 9: "♟", 12: "♙", 17: "♘", 22: "♔", 13: "♝" };
+// Décor : une rangée d'échiquier avec les copains. Des noms choisis pour la variété des pièces.
+const COPAINS = ["tour", "cavalier", "fou", "dame", "roimalo", "foufou", "cavaliere", "tourelle"];
 
 export default async function Accueil({ searchParams }: PageProps<"/">) {
   const session = await getSession();
@@ -32,21 +33,11 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
   const message = typeof erreur === "string" ? ERREURS[erreur] : undefined;
 
   return (
-    <main className={styles.page}>
-      <section className={styles.hero}>
-        <div className={styles.board} aria-hidden>
-          {Array.from({ length: 25 }, (_, i) => (
-            <span key={i} className={(Math.floor(i / 5) + (i % 5)) % 2 === 0 ? styles.light : styles.dark}>
-              {PIECES[i]}
-            </span>
-          ))}
-        </div>
-
-        <div className={styles.text}>
+    <main className={`feutre ${styles.page}`}>
+      <div className={styles.inner}>
+        <section className={styles.hero}>
           <LogoMark size={64} className={styles.mark} />
-          <h1 className={styles.title}>
-            <b>Poma</b>Chess
-          </h1>
+          <h1 className={styles.title}>PomaChess</h1>
           <p className={styles.tagline}>Joue aux échecs avec les copains de ton école.</p>
 
           {message && (
@@ -57,24 +48,31 @@ export default async function Accueil({ searchParams }: PageProps<"/">) {
           )}
 
           {/* Lien simple (pas de préchargement) : la route démarre l'OAuth. */}
-          <a className={`btn btn-primary btn-lg btn-block ${styles.enter}`} href="/auth/lichess">
+          <a className={`btn btn-accent ${styles.enter}`} href="/auth/lichess">
             Entrer avec Lichess
-            <Icon name="chevron-right" />
           </a>
-          <p className="small">Avec le compte Lichess donné par ton maître.</p>
-        </div>
-      </section>
+          <p className={styles.hint}>Avec le compte Lichess donné par ton maître.</p>
+        </section>
 
-      <nav className={styles.links} aria-label="Autres entrées">
-        <a className={`btn btn-ghost ${styles.staff}`} href="/auth/lichess?espace=maitre">
-          <Icon name="school" />
-          Espace maître
-        </a>
-        <Link className={`btn btn-ghost ${styles.staff}`} href="/aide">
-          <Icon name="help" />
-          Mode d&apos;emploi
-        </Link>
-      </nav>
+        <nav className={styles.links} aria-label="Autres entrées">
+          <a className="btn btn-outline" href="/auth/lichess?espace=maitre">
+            <Icon name="school" />
+            Espace maître
+          </a>
+          <Link className="btn btn-ghost" href="/aide">
+            <Icon name="help" />
+            Mode d&apos;emploi
+          </Link>
+        </nav>
+      </div>
+
+      <div className={styles.rank} aria-hidden>
+        {COPAINS.map((id, i) => (
+          <span key={id}>
+            <Face id={id} mood={i % 3 === 1 ? "happy" : "open"} />
+          </span>
+        ))}
+      </div>
       <LegalLinks className={styles.legal} />
     </main>
   );

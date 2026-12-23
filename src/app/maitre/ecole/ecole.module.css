@@ -71,7 +71,7 @@
 
 .step:nth-child(3) .num {
   background: var(--accent);
-  color: var(--text);
+  color: var(--ink);
 }
 
 .stepBody {

@@ -6,6 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 
 import { getAccount, getTeamMembers, getTeamRequests, type JoinRequest, LichessError, type TeamMember } from "./lichess";
+import { isClassTeam } from "./lichess-class";
 import { getSession, type Session } from "./session";
 
 // Espace maître. Le droit vient seulement de la table `staff` ; l'espace choisi à la
@@ -73,6 +74,19 @@ export type Club =
   | { kind: "erreur"; message: string };
 
 /**
+ * L'équipe d'une classe Lichess n'a pas de demandes d'adhésion, et ses enseignants n'ont pas
+ * le droit de les lire : Lichess répond 400. Ce n'est pas une panne, il n'y a rien à lire.
+ */
+async function readRequests(teamId: string, token: string): Promise<JoinRequest[]> {
+  try {
+    return await getTeamRequests(teamId, token);
+  } catch (error) {
+    if (error instanceof LichessError && error.status === 400) return [];
+    throw error;
+  }
+}
+
+/**
  * Membres et demandes d'adhésion du club. Lichess répond 401 aussi bien pour un
  * token mort que pour un token sans `team:read` : on tranche avec /api/account.
  * Token mort : redirection vers /auth/expiree.
@@ -84,7 +98,7 @@ export async function readClub(ctx: StaffContext, withRequests: boolean): Promis
   let result: Club;
   try {
     const members = await getTeamMembers(teamId, token);
-    const requests = withRequests ? await getTeamRequests(teamId, token) : [];
+    const requests = withRequests && !isClassTeam(teamId) ? await readRequests(teamId, token) : [];
     result = { kind: "ok", members, requests };
   } catch (error) {
     if (!(error instanceof LichessError)) throw error;
