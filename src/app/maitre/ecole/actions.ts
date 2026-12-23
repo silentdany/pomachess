@@ -5,15 +5,16 @@ import { redirect } from "next/navigation";
 
 import { db, schema } from "@/db";
 import { getTeam, LichessError } from "@/lib/lichess";
+import { CLASS_TEAM_OPTION } from "@/lib/lichess-class";
 import { getSession } from "@/lib/session";
 import { schoolOfStaff } from "@/lib/staff";
 
 import type { ActionResult } from "../actions";
-import { teamIdFrom, TIMEZONES } from "./ecole-logic";
+import { isClassLink, teamIdFrom, TIMEZONES } from "./ecole-logic";
 
 // Création d'une école par un maître, sans intervention de notre part. Le droit vient
-// de Lichess : il faut être chef de l'équipe (club) à relier, et l'équipe doit être
-// fermée. On ne stocke que le nom de l'école, l'id du club et le fuseau (règle 2).
+// de Lichess : il faut être chef de l'équipe à relier (un club, ou l'équipe d'une classe
+// Lichess, dont les enseignants sont chefs), et l'équipe doit être fermée. On ne stocke que le nom de l'école, l'id du club et le fuseau (règle 2).
 
 export async function creerEcole(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
   const session = await getSession();
@@ -23,19 +24,28 @@ export async function creerEcole(_prev: ActionResult | null, formData: FormData)
   if (await schoolOfStaff(session.id)) redirect("/maitre");
 
   const name = String(formData.get("nom") ?? "").trim();
-  const teamId = teamIdFrom(String(formData.get("club") ?? ""));
+  const link = String(formData.get("club") ?? "");
+  const teamId = teamIdFrom(link);
   const timezone = String(formData.get("fuseau") ?? "");
 
   if (name.length < 2 || name.length > 80) return { ok: false, message: "Donnez un nom d'école (2 à 80 caractères)." };
-  if (!teamId) return { ok: false, message: "Collez le lien du club Lichess, par exemple lichess.org/team/mon-ecole." };
+  if (!teamId) return { ok: false, message: "Collez le lien de votre classe ou de votre club Lichess, par exemple lichess.org/team/mon-ecole." };
   if (!TIMEZONES.some((t) => t.id === timezone)) return { ok: false, message: "Choisissez un fuseau horaire." };
 
   let team;
   try {
     team = await getTeam(teamId);
+    // Un club de 8 lettres recopié avec une majuscule ressemble à une classe : on essaie les deux.
+    if (!team && teamId !== teamId.toLowerCase()) team = await getTeam(teamId.toLowerCase());
   } catch (error) {
     if (error instanceof LichessError) console.error("Création d'école :", error.message);
     return { ok: false, message: "Lichess ne répond pas. Réessayez dans une minute." };
+  }
+  if (!team && isClassLink(link)) {
+    return {
+      ok: false,
+      message: `Cette classe n'a pas encore d'équipe. Dans ses réglages sur Lichess, cochez « ${CLASS_TEAM_OPTION} », puis réessayez.`,
+    };
   }
   if (!team) return { ok: false, message: "Ce club n'existe pas sur Lichess. Vérifiez le lien." };
   if (!team.leaders.includes(session.id)) {

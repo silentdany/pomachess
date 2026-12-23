@@ -1,89 +1,102 @@
+/* Le plateau prend toute la hauteur. svh et non dvh : sa taille ne change pas quand la
+   barre d'adresse du téléphone bouge. */
 .main {
   min-height: 100svh;
-  padding: 12px 16px 24px;
-  background: var(--bg);
+  padding: 24px;
+  display: grid;
+  align-content: center;
 }
 
 .layout {
-  width: min(1120px, 100%);
-  margin: 0 auto;
+  --side: 332px;
+  --board: min(calc(100svh - 48px), calc(100vw - var(--side) - 76px));
   display: grid;
-  gap: 8px 28px;
-  grid-template-columns: minmax(0, auto) minmax(280px, 340px);
+  grid-template-columns: var(--board) var(--side);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
-    "back back"
-    "board side";
-  align-items: start;
+    "board opponent"
+    "board side"
+    "board me";
   justify-content: center;
+  gap: 16px 28px;
+  min-height: var(--board);
 }
 
-.back {
-  grid-area: back;
-  justify-self: start;
+.opponent {
+  grid-area: opponent;
 }
-
-.boardColumn {
-  grid-area: board;
-  display: grid;
-  gap: 10px;
-  /* Tablette d'abord : le plateau prend la place disponible sans déborder en hauteur.
-     svh et non dvh : la taille ne change pas quand la barre d'adresse du téléphone bouge. */
-  width: min(92vw, calc(100svh - 240px), 680px);
+.me {
+  grid-area: me;
 }
 
 .side {
   grid-area: side;
-  display: grid;
-  gap: 12px;
-  width: 100%;
-  padding-top: 58px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-@media (max-width: 900px) {
-  .layout {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "back"
-      "board"
-      "side";
-    justify-items: center;
+/* Téléphone et tablette debout : l'un sous l'autre, dans l'ordre de la table. */
+@media (max-width: 860px), (orientation: portrait) {
+  .main {
+    align-content: start;
+    padding: 0 0 20px;
   }
-
+  .layout {
+    --board: min(100vw, calc(100svh - 300px));
+    grid-template-columns: minmax(0, var(--board));
+    grid-template-rows: auto;
+    grid-template-areas:
+      "opponent"
+      "board"
+      "me"
+      "side";
+    gap: 0;
+    min-height: 0;
+  }
   .side {
-    max-width: 520px;
-    padding-top: 4px;
+    padding: 18px 16px 0;
   }
 }
 
 /* ---------- Plateau ---------- */
 
 .boardWrap {
+  grid-area: board;
   position: relative;
+  align-self: start;
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 4px;
-  box-shadow:
-    0 0 0 6px var(--card),
-    0 0 0 7px var(--border),
-    var(--shadow);
+  border-radius: 14px;
 }
 
 .board {
   width: 100%;
   height: 100%;
+  border-radius: 14px;
   /* Le doigt sur le plateau joue, il ne fait ni défiler ni zoomer la page (pas d'attente du double tap). */
   touch-action: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* ---------- Joueurs ---------- */
+/* ---------- Joueurs : le bandeau de celui qui joue devient jaune ---------- */
 
 .player {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 52px;
+  height: 76px;
+  padding: 0 14px;
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--text);
+  transition: background-color 0.2s;
+}
+
+.player:global(.soleil) {
+  background: var(--sun);
 }
 
 .playerName {
@@ -92,10 +105,10 @@
   display: grid;
   font-size: 18px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
 }
 
-/* Une seule ligne : la barre garde sa hauteur, le plateau ne bouge pas. */
+/* Une seule ligne : le bandeau garde sa hauteur, le plateau ne bouge pas. */
 .playerLabel {
   white-space: nowrap;
   overflow: hidden;
@@ -103,130 +116,108 @@
 }
 
 .playerColor {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  height: 20px;
+  overflow: hidden;
+  font-size: 14px;
   font-weight: 500;
   color: var(--text-2);
 }
 
-.colorDot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px var(--text-2);
+.taken {
+  display: flex;
 }
 
-.white {
-  background: #fff;
+.taken > svg {
+  flex: none;
 }
 
-.black {
-  background: var(--text);
-  box-shadow: none;
+.taken > svg + svg {
+  margin-left: -7px;
 }
 
 .clock {
-  min-width: 104px;
-  padding: 8px 14px;
-  border-radius: 14px;
-  background: var(--card);
-  box-shadow: var(--shadow-sm);
-  color: var(--text-2);
+  min-width: 92px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--felt);
+  color: #fff;
   font-size: 26px;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1;
   text-align: center;
   font-variant-numeric: tabular-nums;
-  transition:
-    background-color 0.2s,
-    color 0.2s;
-}
-
-.clockActive {
-  background: var(--accent);
-  color: var(--text);
-  box-shadow: 0 2px 0 #c98f22;
 }
 
 .clockLow {
-  background: var(--danger);
-  color: #fff;
-  box-shadow: 0 2px 0 #6e1f16;
+  background: #9b2c1f;
   animation: tick 1s ease-in-out infinite;
 }
 
 @keyframes tick {
   50% {
-    transform: scale(1.04);
+    transform: scale(1.05);
+  }
+}
+
+@media (max-width: 860px), (orientation: portrait) {
+  .boardWrap,
+  .board {
+    border-radius: 0;
+  }
+  /* Chessground travaille par multiples de 8 px : on centre le plateau à cette taille. */
+  .boardWrap {
+    width: round(down, 100%, 8px);
+    justify-self: center;
+  }
+  .player {
+    height: 60px;
+    border-radius: 0;
+  }
+  .player :global(.avatar),
+  .player :global(.avatar) > svg {
+    width: 42px !important;
+    height: 42px !important;
+  }
+  .clock {
+    font-size: 22px;
   }
 }
 
 /* ---------- Panneau ---------- */
 
 .turn {
+  min-height: 2.16em;
+  padding: 4px 4px 0;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.moves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 18px;
+  font-size: 17px;
+}
+
+.moves li {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 18px 20px;
-  border-radius: var(--radius-lg);
-  background: var(--card);
-  box-shadow: var(--shadow-sm);
-  color: var(--text-2);
-  font-size: 20px;
-  font-weight: 700;
-}
-
-.turnDot {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--border-strong);
-}
-
-.turnMine {
-  background: var(--accent);
-  color: var(--text);
-  box-shadow: 0 3px 0 #c98f22;
-  font-size: 22px;
-}
-
-.turnMine .turnDot {
-  background: var(--text);
-  animation: blink 1.2s ease-in-out infinite;
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0.25;
-  }
-}
-
-.lastMove {
-  display: grid;
-  gap: 2px;
-  padding: 14px 20px;
-}
-
-.lastMoveValue {
-  font-size: 22px;
-  font-weight: 700;
+  gap: 8px;
+  min-height: 40px;
+  border-bottom: 1px solid var(--border);
 }
 
 .offer {
   display: grid;
   gap: 12px;
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
-
-.offer p {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  padding: 16px;
+  border-radius: 20px;
 }
 
 .row {
@@ -235,16 +226,38 @@
   gap: 10px;
 }
 
+.row > * {
+  flex: 1;
+}
+
 .actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
+.actions > * {
+  flex: 1 1 140px;
+  padding: 0 8px;
+  font-size: 15px;
+}
+
 .quiet {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-2);
   text-align: center;
+}
+
+@media (max-width: 860px), (orientation: portrait) {
+  .turn {
+    min-height: 1.1em;
+    font-size: 26px;
+  }
+  /* Le dernier tour suffit : le plateau montre déjà le dernier coup. */
+  .moves li:nth-last-child(n + 3) {
+    display: none;
+  }
 }
 
 .center {
@@ -256,16 +269,11 @@
 .forbidden {
   display: grid;
   justify-items: center;
-  gap: 14px;
+  gap: 18px;
   padding: 32px;
   text-align: center;
-  color: var(--text-2);
-}
-
-.forbidden p {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 600;
-  color: var(--text);
 }
 
 .confirmIcon {
@@ -288,159 +296,121 @@
   place-content: center;
   justify-items: center;
   gap: 14px;
-  padding: 8%;
-  background: rgba(251, 246, 236, 0.94);
-  backdrop-filter: blur(2px);
+  padding: 4%;
+  border-radius: inherit;
+  background: rgba(242, 245, 240, 0.95);
   animation: fade-in 0.15s ease-out;
 }
 
 .promoTitle {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--green);
+  font-size: 24px;
+  font-weight: 800;
 }
 
 .promoGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(110px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(120px, 1fr));
+  gap: 10px;
 }
 
 .promoButton {
   display: grid;
   place-items: center;
-  gap: 4px;
+  gap: 2px;
   min-height: 96px;
-  padding: 10px;
-  border: 0;
-  border-radius: 20px;
+  padding: 8px;
+  border: 2px solid var(--green);
+  border-radius: var(--radius);
   background: var(--card);
-  box-shadow: var(--shadow);
   color: var(--text);
   font-weight: 700;
   cursor: pointer;
-  transition: transform 0.1s var(--ease);
 }
 
 .promoButton:hover {
-  box-shadow:
-    inset 0 0 0 2px var(--green),
-    var(--shadow);
-}
-
-.promoButton:active {
-  transform: scale(0.96);
+  background: var(--sun);
 }
 
 .promoIcon {
-  font-family: "Noto Sans Symbols 2", "Segoe UI Symbol", "Apple Symbols", serif;
-  font-size: 44px;
-  line-height: 1;
+  width: clamp(48px, 12vmin, 88px);
+  height: auto;
 }
 
-/* ---------- Fin de partie ---------- */
+/* ---------- Fin de partie : la position finale reste visible ---------- */
 
 .result {
   position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 22px;
+  border-radius: 20px;
   overflow: hidden;
-  padding-top: 36px;
 }
 
-.gagnee {
-  box-shadow:
-    0 0 0 4px var(--accent),
-    var(--shadow-lg);
+.result > :not(.party) {
+  position: relative;
+}
+
+.resultFace {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  max-height: 170px;
+  margin: auto 0;
 }
 
 .resultTitle {
-  font-size: 30px;
-  color: var(--green);
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .resultDetail {
-  font-size: 17px;
-  color: var(--text-2);
+  font-size: 18px;
+  line-height: 1.4;
 }
 
 .endActions {
-  width: 100%;
   display: grid;
   gap: 10px;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
-.badge {
-  display: grid;
-  place-items: center;
-  flex: none;
-  border-radius: 50%;
+@media (max-width: 860px), (orientation: portrait) {
+  .resultFace {
+    display: none;
+  }
+  .resultTitle {
+    font-size: 32px;
+  }
+  /* Peu de place : les confettis restent à droite du titre. */
+  .party {
+    left: 66%;
+    bottom: 62%;
+  }
 }
 
-.badge-gagnee {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-  box-shadow: inset 0 0 0 3px var(--accent);
-}
-
-.badge-perdue {
-  background: var(--green-50);
-  color: var(--green);
-}
-
-.badge-nulle {
-  background: #e8eef6;
-  color: #2d4f7c;
-}
-
-.badge-annulee {
-  background: var(--bg-2);
-  color: var(--text-2);
-}
-
-.resultSmall {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 12px 14px;
-}
-
-.resultSmall .endActions {
-  grid-column: 1 / -1;
-}
-
-.resultSmallTitle {
-  font-size: 22px;
-  color: var(--green);
-}
-
-/* Petite fête : des pièces qui tombent, une seule fois. */
 .party {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 
-.party span {
+.party > i {
   position: absolute;
-  top: -40px;
-  font-family: "Noto Sans Symbols 2", "Segoe UI Symbol", "Apple Symbols", serif;
-  font-size: 28px;
-  color: var(--accent);
-  animation: fall 2.6s ease-in 1 forwards;
-  opacity: 0;
-}
-
-.party span:nth-child(even) {
-  color: var(--green);
+  width: 9px;
+  height: 14px;
+  border-radius: 3px;
+  animation: fall 0.9s var(--ease) backwards;
 }
 
 @keyframes fall {
-  0% {
-    transform: translateY(0) rotate(0deg);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(560px) rotate(240deg);
+  from {
+    translate: 0 -180px;
     opacity: 0;
   }
 }
@@ -448,11 +418,5 @@
 @keyframes fade-in {
   from {
     opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .party {
-    display: none;
   }
 }

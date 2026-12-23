@@ -5,6 +5,7 @@ import { Avatar } from "@/components/avatar";
 import { Icon } from "@/components/icon";
 import { schoolActivity } from "@/lib/activity";
 import { classGames, driftingAway, sinceText, studentActivity, weekStart } from "@/lib/activity-logic";
+import { SHAPE } from "@/lib/pieces";
 
 import styles from "./maitre.module.css";
 
@@ -93,6 +94,34 @@ export function ActivityFrame({ children }: { children?: ReactNode }) {
         </p>
       )}
     </section>
+  );
+}
+
+/** Un pion par élève : plein s'il a joué ces 7 derniers jours, vide sinon. Le nombre est toujours écrit. */
+export async function GroupPawns({ schoolId, ids }: { schoolId: string; ids: string[] }) {
+  const { now, students, games } = await schoolActivity(schoolId);
+  const activity = studentActivity(games, students, now);
+  const played = ids.filter((id) => (activity.get(id)?.games7d ?? 0) > 0).length;
+  return <Pawns total={ids.length} played={played} />;
+}
+
+const MAX_PAWNS = 30;
+
+export function Pawns({ total, played }: { total: number; played: number | null }) {
+  if (total === 0) return <span className={styles.small}>Aucun élève</span>;
+  return (
+    <span className={styles.pawns}>
+      <span className={styles.pawnRow} aria-hidden>
+        {Array.from({ length: Math.min(total, MAX_PAWNS) }, (_, i) => (
+          <svg key={i} viewBox="18 10 64 84" className={i < (played ?? 0) ? styles.pawnOn : styles.pawnOff}>
+            <path d={SHAPE.p.d} />
+          </svg>
+        ))}
+      </span>
+      <span className={styles.small}>
+        {played === null ? "Lecture…" : `${played} sur ${total} ${played > 1 ? "ont" : "a"} joué cette semaine`}
+      </span>
+    </span>
   );
 }
 

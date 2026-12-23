@@ -18,12 +18,21 @@ export const TIMEZONES = [
 ] as const;
 
 /**
- * Id d'équipe Lichess tiré de ce que le maître colle : un lien
- * (https://lichess.org/team/mon-ecole, avec ou sans https, avec une suite) ou l'id seul.
+ * Id d'équipe Lichess tiré de ce que le maître colle : le lien d'une classe
+ * (lichess.org/class/AbCd1234), celui d'un club (lichess.org/team/mon-ecole), avec ou
+ * sans https, avec une suite, ou l'id seul. L'équipe d'une classe porte l'id de la
+ * classe : 8 caractères où majuscules et minuscules comptent. Un club est en minuscules.
  */
 export function teamIdFrom(input: string): string | null {
-  const raw = input.trim().toLowerCase();
-  const fromUrl = /(?:^|\/\/|^www\.|\b)lichess\.org\/team\/([a-z0-9-]+)/.exec(raw);
-  const id = fromUrl ? fromUrl[1] : raw;
-  return /^[a-z0-9][a-z0-9-]{1,59}$/.test(id) ? id : null;
+  const raw = input.trim();
+  const url = /(?:^|[/.@])lichess\.org\/(team|class)\/([a-z0-9-]+)/i.exec(raw);
+  const id = url ? url[2] : raw;
+  if (CLASS_ID.test(id)) return id;
+  if (url?.[1].toLowerCase() === "class") return null;
+  return /^[a-z0-9][a-z0-9-]{1,59}$/i.test(id) ? id.toLowerCase() : null;
 }
+
+const CLASS_ID = /^[A-Za-z0-9]{8}$/;
+
+/** Le maître a collé le lien d'une classe (et non celui d'un club). */
+export const isClassLink = (input: string) => /lichess\.org\/class\//i.test(input);

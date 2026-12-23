@@ -8,19 +8,17 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(251, 246, 236, 0.86);
-  backdrop-filter: saturate(1.4) blur(12px);
-  border-bottom: 1px solid rgba(232, 223, 204, 0.7);
+  background: var(--bg);
 }
 
 .headerInner {
-  width: min(1040px, 100%);
+  width: min(1240px, 100%);
   margin: 0 auto;
   display: flex;
   align-items: center;
   gap: 16px;
   min-height: 64px;
-  padding: 8px 20px;
+  padding: 12px 24px;
 }
 
 .brand {
@@ -35,6 +33,8 @@
 .logo {
   flex: none;
   display: block;
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--sq-light);
 }
 
 .brandText {
@@ -83,8 +83,8 @@
 }
 
 .topLink.current {
-  background: var(--green);
-  color: #fff;
+  background: var(--card);
+  color: var(--text);
 }
 
 .me {
@@ -108,9 +108,9 @@
 
 .main {
   flex: 1;
-  width: min(1040px, 100%);
+  width: min(1240px, 100%);
   margin: 0 auto;
-  padding: 24px 20px 48px;
+  padding: 16px 24px 40px;
 }
 
 .tabBar {
@@ -124,8 +124,12 @@
     display: none;
   }
 
+  .topNav + .me {
+    margin-left: auto;
+  }
+
   .main {
-    padding: 16px 16px calc(96px + env(safe-area-inset-bottom));
+    padding: 8px 16px calc(96px + env(safe-area-inset-bottom));
   }
 
   .tabBar {
@@ -138,9 +142,8 @@
     grid-template-columns: 1fr 1fr;
     gap: 8px;
     padding: 8px 12px max(8px, env(safe-area-inset-bottom));
-    background: rgba(255, 255, 255, 0.92);
-    backdrop-filter: saturate(1.4) blur(12px);
-    box-shadow: 0 -1px 0 var(--border), 0 -8px 24px rgba(27, 42, 34, 0.06);
+    background: var(--bg);
+    border-top: 1px solid var(--border);
   }
 
   .tab {
@@ -157,7 +160,7 @@
   }
 
   .tab.current {
-    background: var(--green-50);
-    color: var(--green);
+    background: var(--card);
+    color: var(--text);
   }
 }

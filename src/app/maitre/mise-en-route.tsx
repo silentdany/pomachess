@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Icon } from "@/components/icon";
+import { isClassTeam } from "@/lib/lichess-class";
 
 import styles from "./mise-en-route.module.css";
 
@@ -23,19 +24,21 @@ export function MiseEnRoute({
   const steps: Step[] = [
     {
       title: "Comptes élèves",
-      text: "Dans Lichess Classes, mode enfant activé.",
+      text: "Dans Lichess Classes. Laissez les messages entre élèves décochés.",
       done: hasMembers,
       href: "https://lichess.org/class",
       external: true,
       cta: "Lichess Classes",
     },
     {
-      title: "Élèves dans le club",
-      text: "Chacun demande à rejoindre le club. Vous acceptez ici.",
+      title: isClassTeam(teamId) ? "Élèves dans l'équipe" : "Élèves dans le club",
+      text: isClassTeam(teamId)
+        ? "Ils y entrent tout seuls, avec la classe."
+        : "Chacun demande à rejoindre le club. Vous acceptez ici.",
       done: hasMembers,
       href: `https://lichess.org/team/${teamId}`,
       external: true,
-      cta: "Page du club",
+      cta: "Page de l'équipe",
     },
     { title: "Un groupe", text: "Une classe, un créneau ou un niveau.", done: hasGroups, href: "#groupes", cta: "Créer" },
     { title: "Élèves placés", text: "Ajoutez-les depuis la page du groupe.", done: hasPlaced },

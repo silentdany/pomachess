@@ -18,7 +18,7 @@ function reset(seed = {}) {
   teams = new Map(
     Object.entries(seed.teams ?? {}).map(([id, t]) => [
       id,
-      { id, open: t.open === true, leaders: new Set(t.leaders ?? []), members: new Set(t.members ?? []), requests: new Map() },
+      { id, open: t.open === true, leaders: new Set(t.leaders ?? []), members: new Set(t.members ?? []), requests: new Map(), clas: t.clas === true },
     ]),
   );
   tokens = new Map();
@@ -161,7 +161,7 @@ function createGame({ id = newId(), white, black, limit = 600, tournamentId = nu
   for (const p of [white, black]) {
     emit(p, {
       type: "gameStart",
-      game: { gameId: g.id, fullId: g.id + "abcd", color: p === white ? "white" : "black", ...(tournamentId ? { tournamentId } : {}) },
+      game: { gameId: g.id, fullId: g.id + "abcd", color: p === white ? "white" : "black", ...(tournamentId ? { swissId: tournamentId } : {}) },
     });
   }
   log.push({ what: "gameStart", id: g.id, white, black, tournamentId });
@@ -408,6 +408,8 @@ async function handle(req, res) {
   if ((m = /^\/api\/team\/([^/]+)\/requests$/.exec(path))) {
     const t = teams.get(m[1]);
     if (!t || !t.leaders.has(me)) return json(res, 403, {});
+    // Équipe d'une classe : l'enseignant est chef, mais sans le droit sur les demandes.
+    if (t.clas) return json(res, 400, { error: "Insufficient team permissions" });
     return json(
       res,
       200,
@@ -483,7 +485,8 @@ async function handle(req, res) {
       clock: { initial: g.limit * 1000, increment: 0 },
       initialFen: "startpos",
       createdAt: g.createdAt,
-      ...(g.tournamentId ? { tournamentId: g.tournamentId } : {}),
+      // Le vrai gameFull ne donne tournamentId que pour une arène, jamais pour un suisse
+      // (vérifié dans le code de Lichess) : l'appli doit s'en passer.
       state: stateJson(g),
     });
     // Le vrai flux contient le chat : l'appli doit le jeter (règle 1).

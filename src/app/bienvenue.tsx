@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Icon } from "@/components/icon";
 import { LogoMark } from "@/components/logo";
+import { ChessPiece, Face, type PieceType } from "@/components/piece";
 
 import styles from "./bienvenue.module.css";
 
@@ -24,7 +25,7 @@ const STEPS: Step[] = [
   },
   {
     title: "Choisis un copain",
-    text: "Le rond plein veut dire : il est là. Touche Défier.",
+    text: "Les yeux ouverts : il est là. Touche-le, puis touche Défier.",
     art: ArtCopains,
   },
   {
@@ -160,27 +161,21 @@ export function Bienvenue() {
 
 // ---------- Dessins : des morceaux de la vraie interface, en petit ----------
 
-function MiniCopain({ name, hue, status, cta }: { name: string; hue: number; status: "on" | "off"; cta?: boolean }) {
-  return (
-    <span className={cta ? `${styles.mini} ${styles.miniCta}` : styles.mini}>
-      <span className={styles.miniAvatar} style={{ background: `hsl(${hue} 62% 88%)`, color: `hsl(${hue} 55% 24%)` }}>
-        {name[0]}
-      </span>
-      <span className={styles.miniName}>{name}</span>
-      <span className={styles.miniStatus}>
-        <span className={status === "on" ? styles.on : styles.off} /> {status === "on" ? "En ligne" : "Absent"}
-      </span>
-      {cta && <span className={styles.miniBtn}>Défier</span>}
-    </span>
-  );
-}
-
 function ArtCopains() {
   return (
     <span className={styles.copains}>
-      <MiniCopain name="Léa" hue={340} status="off" />
-      <MiniCopain name="Sami" hue={150} status="on" cta />
-      <MiniCopain name="Noé" hue={40} status="off" />
+      <span className={styles.mini}>
+        <Face id="tour" mood="sleep" className={styles.faded} />
+        Léa<small>pas là</small>
+      </span>
+      <span className={`${styles.mini} ${styles.miniOn}`}>
+        <Face id="cavalier" mood="happy" />
+        Sami<small>est là</small>
+      </span>
+      <span className={styles.mini}>
+        <Face id="fou" mood="down" />
+        Noé<small>joue</small>
+      </span>
     </span>
   );
 }
@@ -190,7 +185,6 @@ function ArtTemps() {
     <span className={styles.temps}>
       {[10, 15, 30].map((m) => (
         <span key={m} className={m === 10 ? `${styles.chip} ${styles.chipOn}` : styles.chip}>
-          <Icon name="clock" size={22} />
           {m} min
         </span>
       ))}
@@ -198,14 +192,21 @@ function ArtTemps() {
   );
 }
 
-const ART_PIECES: Record<number, string> = { 1: "♚", 6: "♟", 9: "♞", 14: "♙", 18: "♘", 23: "♔" };
+const ART_PIECES: Record<number, { type: PieceType; color: "white" | "black" }> = {
+  1: { type: "k", color: "black" },
+  6: { type: "p", color: "black" },
+  9: { type: "n", color: "black" },
+  14: { type: "p", color: "white" },
+  18: { type: "n", color: "white" },
+  23: { type: "k", color: "white" },
+};
 
 function ArtPlateau() {
   return (
     <span className={styles.plateau}>
       {Array.from({ length: 25 }, (_, i) => (
-        <span key={i} className={(Math.floor(i / 5) + (i % 5)) % 2 === 0 ? styles.sqLight : styles.sqDark}>
-          {ART_PIECES[i]}
+        <span key={i} className={i % 2 === 0 ? styles.sqLight : styles.sqDark}>
+          {ART_PIECES[i] && <ChessPiece {...ART_PIECES[i]} size={28} />}
         </span>
       ))}
     </span>

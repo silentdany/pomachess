@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import sharp from "sharp";
 
 const svg = readFileSync(new URL("../src/app/icon.svg", import.meta.url));
-const CREME = "#FBF6EC";
+const CREME = "#F2F5F0";
 
 /** Le logo centré sur un fond crème plein (les systèmes arrondissent eux-mêmes). */
 async function icone(file, size, part) {

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { Icon } from "@/components/icon";
+import { CLASS_MSG_OPTION, CLASS_TEAM_OPTION } from "@/lib/lichess-class";
 import { getSession } from "@/lib/session";
 import { schoolOfStaff } from "@/lib/staff";
 
@@ -18,18 +19,17 @@ export const instant = false;
 
 const STEPS = [
   {
-    title: "Un club Lichess fermé",
-    text: "Créez une équipe sur Lichess, en adhésion sur demande. Vous en êtes chef.",
-    link: { href: "https://lichess.org/team/form", label: "Créer l'équipe" },
-  },
-  {
-    title: "Les comptes des élèves",
-    text: "Créez-les dans Lichess Classes : le mode enfant y est activé (pas de chat sur Lichess).",
+    title: "Une classe sur Lichess",
+    text: "Dans Lichess Classes, créez une seule classe pour toute l'école (100 élèves au plus) et un compte par élève. Le mode enfant y est activé : pas de chat sur Lichess.",
     link: { href: "https://lichess.org/class", label: "Ouvrir Lichess Classes" },
   },
   {
-    title: "Le club relié ici",
-    text: "Collez le lien du club dans le formulaire. Ensuite : groupes, règles, et c'est parti.",
+    title: "Deux cases à régler",
+    text: `Dans les réglages de la classe, cochez « ${CLASS_TEAM_OPTION} ». Laissez « ${CLASS_MSG_OPTION} » décoché : sinon les élèves peuvent s'écrire sur Lichess, même en mode enfant.`,
+  },
+  {
+    title: "La classe reliée ici",
+    text: "Collez le lien de la classe dans le formulaire. Les élèves y sont déjà. Ensuite : groupes, règles, et c'est parti.",
   },
 ];
 
@@ -77,14 +77,14 @@ export default async function CreerEcole() {
               <input className="input" name="nom" required minLength={2} maxLength={80} placeholder="École Jules-Ferry" />
             </label>
             <label className="field">
-              <span>Lien du club Lichess</span>
+              <span>Lien de la classe Lichess</span>
               <input
                 className="input"
                 name="club"
                 required
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="lichess.org/team/mon-ecole"
+                placeholder="lichess.org/class/AbCd1234"
               />
             </label>
             <label className="field">
@@ -101,7 +101,11 @@ export default async function CreerEcole() {
               Créer l&apos;école <Icon name="chevron-right" />
             </button>
             <p className={styles.note}>
-              Nous gardons seulement le nom de l&apos;école, le club et le fuseau. Aucune donnée sur les élèves.
+              Vous avez déjà un club Lichess fermé ? Collez son lien (lichess.org/team/…), ça marche aussi : les élèves
+              devront demander à le rejoindre.
+            </p>
+            <p className={styles.note}>
+              Nous gardons seulement le nom de l&apos;école, l&apos;équipe Lichess et le fuseau. Aucune donnée sur les élèves.
             </p>
           </StatusForm>
         </section>

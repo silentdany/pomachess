@@ -1,50 +1,104 @@
 /* Système de design « PomaChess ».
-   Couleurs du CLAUDE.md, plus quelques teintes dérivées. Composants partagés en classes
+   Couleurs du CLAUDE.md. Composants partagés en classes
    globales simples (btn, card, pill, field…) ; la mise en page reste dans les CSS modules. */
 
-:root {
-  /* Couleurs de base (CLAUDE.md) */
-  --bg: #fbf6ec;
+/* Trois surfaces. `papier` (défaut) : espace maître, pages publiques, fenêtres.
+   `feutre` : écrans élève, le tapis vert. `soleil` : ce qui attend une réponse.
+   Les composants ne connaissent que les jetons : ils marchent sur les trois. */
+:root,
+.papier,
+.dialog {
+  --bg: #f2f5f0;
+  --bg-2: #e6ece4;
   --card: #ffffff;
-  --border: #e8dfcc;
-  --green: #1f4d3a;
-  --text: #1b2a22;
-  --text-2: #56665d;
-  --accent: #f2b33d;
-
-  /* Teintes dérivées */
-  --bg-2: #f5eddc;
-  --border-strong: #d8cab0;
-  --green-700: #173b2c;
-  --green-500: #2f6a50;
-  --green-100: #dcebe0;
-  --green-50: #eef5ef;
-  --accent-soft: #fdf0d3;
-  --accent-ink: #6b4a00;
+  --border: #dce4db;
+  --border-strong: #a9bbae;
+  --green: #163a2c;
+  --on-green: #ffffff;
+  --green-700: #0c241b;
+  --green-500: #28563f;
+  --green-100: #cfe0d4;
+  --green-50: #e9f1ea;
+  --text: #12251c;
+  --text-2: #4c5e54;
+  --accent-soft: #fdf0cc;
+  --accent-ink: #5c4200;
   --danger: #9b2c1f;
   --danger-soft: #fbe7e3;
+}
+
+:root {
+  /* Ne changent pas d'une surface à l'autre */
+  --felt: #163a2c;
+  --ink: #12251c;
+  --accent: #f6be3b;
+  --accent-700: #b98312;
+  --sun: #f6d06b;
 
   /* Échiquier */
-  --sq-light: #efe3c8;
-  --sq-dark: #527c57;
-  --last-move-light: #f3d98a;
-  --last-move-dark: #bfa548;
-  --selected: #f2c14e;
+  --sq-light: #f3ead3;
+  --sq-dark: #7fa980;
+  --last-move-light: #f7de92;
+  --last-move-dark: #d9be5c;
+  --selected: #f6c443;
+  --check: #f0805f;
 
   /* Formes */
   --tap: 44px;
-  --btn: 52px;
-  --radius: 8px;
-  --radius-sm: 6px;
-  --radius-lg: 10px;
+  --radius: 16px;
+  --radius-sm: 12px;
+  --radius-lg: 24px;
 
   /* Colonne vertébrale des pages : titres à gauche, contenu à droite. */
   --spine: 210px;
   --spine-gap: 48px;
-  --shadow-sm: 0 1px 2px rgba(27, 42, 34, 0.06), 0 1px 3px rgba(27, 42, 34, 0.05);
-  --shadow: 0 1px 2px rgba(27, 42, 34, 0.04), 0 6px 20px rgba(27, 42, 34, 0.07);
-  --shadow-lg: 0 10px 40px rgba(27, 42, 34, 0.2);
+  --shadow-sm: 0 1px 2px rgba(18, 37, 28, 0.06);
+  --shadow: 0 6px 20px rgba(18, 37, 28, 0.08);
+  --shadow-lg: 0 16px 48px rgba(9, 26, 19, 0.3);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.feutre {
+  --bg: #163a2c;
+  --bg-2: #28553f;
+  --card: #1f4a39;
+  --border: #2f5c4a;
+  --border-strong: #6e917f;
+  --green: #f6f1e2;
+  --on-green: #163a2c;
+  --green-700: #b9b7a2;
+  --green-500: #ffffff;
+  --green-100: #3a6a55;
+  --green-50: #28553f;
+  --text: #f6f1e2;
+  --text-2: #d6e3d9;
+  --accent-soft: #f6d06b;
+  --accent-ink: #12251c;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.soleil {
+  --bg: #f6d06b;
+  --bg-2: #efc452;
+  --card: #ffffff;
+  --border: #dcb44a;
+  --border-strong: #163a2c;
+  --green: #163a2c;
+  --on-green: #ffffff;
+  --green-700: #0c241b;
+  --green-500: #28563f;
+  --green-100: #dcb44a;
+  --green-50: #ffffff;
+  --text: #12251c;
+  --text-2: #37453b;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.papier,
+.dialog {
+  color: var(--text);
 }
 
 * {
@@ -69,6 +123,11 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Le tapis va jusqu'au bord, même quand la page rebondit. */
+body:has(.feutre) {
+  background: var(--felt);
+}
+
 a {
   color: var(--green);
   text-underline-offset: 3px;
@@ -78,7 +137,7 @@ h1,
 h2,
 h3 {
   line-height: 1.2;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
 }
 
 button,
@@ -94,7 +153,7 @@ ol {
 }
 
 :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid #6aa7ff;
   outline-offset: 2px;
 }
 
@@ -131,8 +190,7 @@ ol {
 
 .btn-primary {
   background: var(--green);
-  color: #fff;
-  box-shadow: 0 2px 0 var(--green-700);
+  color: var(--on-green);
 }
 .btn-primary:hover:not(:disabled) {
   background: var(--green-500);
@@ -140,11 +198,10 @@ ol {
 
 .btn-accent {
   background: var(--accent);
-  color: var(--text);
-  box-shadow: 0 2px 0 #c98f22;
+  color: var(--ink);
 }
 .btn-accent:hover:not(:disabled) {
-  background: #f5c25e;
+  background: #f9cc5f;
 }
 
 .btn-soft {
@@ -156,9 +213,9 @@ ol {
 }
 
 .btn-outline {
-  background: var(--card);
+  background: transparent;
   color: var(--green);
-  box-shadow: inset 0 0 0 2px var(--green-100);
+  box-shadow: inset 0 0 0 2px var(--border-strong);
 }
 .btn-outline:hover:not(:disabled) {
   box-shadow: inset 0 0 0 2px var(--green);
@@ -206,10 +263,11 @@ ol {
 }
 
 .btn-lg {
-  min-height: 56px;
+  min-height: 60px;
   padding: 0 28px;
   border-radius: var(--radius);
-  font-size: 18px;
+  font-size: 20px;
+  font-weight: 700;
 }
 
 .btn-sm {
@@ -298,8 +356,6 @@ ol {
   flex: none;
   display: inline-grid;
   place-items: center;
-  border-radius: 50%;
-  font-weight: 700;
   line-height: 1;
   user-select: none;
 }
@@ -310,8 +366,8 @@ ol {
   align-items: center;
   gap: 6px;
   min-height: 26px;
-  padding: 2px 8px;
-  border-radius: 4px;
+  padding: 2px 10px;
+  border-radius: 999px;
   background: var(--bg-2);
   color: var(--text-2);
   font-size: 13px;
@@ -365,8 +421,9 @@ ol {
   color: var(--green);
 }
 .notice-accent {
-  border-color: #f0d9a4;
+  border-color: transparent;
   background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 .notice-accent > svg {
   color: var(--accent-ink);
@@ -450,21 +507,22 @@ ol {
   border-radius: 5px;
 }
 .choice input:checked + span {
-  background: var(--green-50);
-  box-shadow: inset 0 0 0 2px var(--green);
-  color: var(--green);
+  background: var(--green);
+  box-shadow: none;
+  color: var(--on-green);
 }
 .choice input:checked + span::before {
-  box-shadow: inset 0 0 0 5px var(--green);
+  background: var(--green);
+  box-shadow: inset 0 0 0 5px var(--accent);
 }
 .choice input[type="checkbox"]:checked + span::before {
-  background: var(--green)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")
+  background: var(--accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2312251C' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")
     center / 12px no-repeat;
   box-shadow: none;
 }
 .choice input:focus-visible + span {
-  outline: 3px solid var(--accent);
+  outline: 3px solid #6aa7ff;
   outline-offset: 2px;
 }
 .choice input:disabled + span {
@@ -520,8 +578,7 @@ ol {
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(23, 36, 29, 0.5);
-  backdrop-filter: blur(3px);
+  background: rgba(9, 26, 19, 0.82);
   animation: fade-in 0.2s ease-out;
 }
 
@@ -531,7 +588,7 @@ ol {
   justify-items: center;
   gap: 14px;
   padding: 32px 24px 24px;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   background: var(--card);
   box-shadow: var(--shadow-lg);
   text-align: center;
@@ -546,14 +603,16 @@ ol {
   }
   .scrim-sheet .dialog {
     width: 100%;
-    border-radius: 12px 12px 0 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
     padding-bottom: max(24px, env(safe-area-inset-bottom));
     animation: slide-up 0.3s var(--ease);
   }
 }
 
 .dialog-title {
-  font-size: 24px;
+  font-size: 26px;
+  font-weight: 800;
+  text-wrap: balance;
   color: var(--green);
 }
 

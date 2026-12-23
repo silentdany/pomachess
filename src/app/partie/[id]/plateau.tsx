@@ -1,7 +1,7 @@
 "use client";
 
 import "chessground/assets/chessground.base.css";
-import "chessground/assets/chessground.cburnett.css";
+import "./pieces.css";
 import "./board.css";
 
 import type { Square } from "chess.js";
@@ -12,7 +12,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Avatar } from "@/components/avatar";
-import { Icon, type IconName } from "@/components/icon";
+import { Icon } from "@/components/icon";
+import { ChessPiece, Face, type PieceType } from "@/components/piece";
 import { frenchSan, legalDests, needsPromotion, replay, squareIsLight } from "@/lib/chess-position";
 import { type Color, type GameEvent, readNdjson } from "@/lib/live";
 
@@ -26,10 +27,10 @@ type Gone = { claimWinInSeconds: number | null; at: number };
 
 const PLAYING = new Set(["created", "started"]);
 const PROMOTIONS = [
-  { role: "q", label: "Dame", icon: "♛" },
-  { role: "r", label: "Tour", icon: "♜" },
-  { role: "b", label: "Fou", icon: "♝" },
-  { role: "n", label: "Cavalier", icon: "♞" },
+  { role: "q", label: "Dame" },
+  { role: "r", label: "Tour" },
+  { role: "b", label: "Fou" },
+  { role: "n", label: "Cavalier" },
 ] as const;
 
 function formatClock(ms: number): string {
@@ -57,28 +58,38 @@ function resultText(state: State, me: Color, opponent: string): Result {
   }
   if (!state.winner) return { kind: "nulle", title: "Partie nulle", detail: `${detail} Bien joué tous les deux !` };
   if (state.winner === me) return { kind: "gagnee", title: "Tu as gagné !", detail: `${detail} Bravo !` };
-  // Message doux : on retient l'effort, pas la défaite.
-  return {
-    kind: "perdue",
-    title: "Pas cette fois",
-    detail: `${detail} Chaque partie te fait progresser. Merci d'avoir joué contre ${opponent} !`,
-  };
+  // Message doux : le résultat est dit, mais on retient l'effort.
+  const mine = me === "white" ? Math.ceil(state.moves.length / 2) : Math.floor(state.moves.length / 2);
+  const held = mine > 1 ? ` Tu as tenu ${mine} coups.` : "";
+  return { kind: "perdue", title: "Bien joué !", detail: `${detail} ${opponent} gagne cette fois.${held}` };
 }
 
-/** Petite fête de victoire : des pièces qui tombent. Coupée si l'appareil demande moins d'animations (CSS). */
-const PARTY = ["♔", "♕", "♖", "♗", "♘", "★", "♔", "♕", "★", "♘", "♗", "★"];
+/** Petite fête de victoire : des confettis qui tombent une fois. Coupée si l'appareil demande moins d'animations (CSS). */
+const CONFETTI = ["#EE7452", "#163A2C", "#5FA8DC", "#FFFFFF", "#9B78CC", "#49AFA0"];
 
 function Party() {
   return (
     <div className={styles.party} aria-hidden>
-      {PARTY.map((p, i) => (
-        <span key={i} style={{ left: `${(i * 83) % 100}%`, animationDelay: `${(i % 6) * 0.25}s` }}>
-          {p}
-        </span>
+      {Array.from({ length: 18 }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            left: `${4 + ((i * 37) % 92)}%`,
+            top: `${3 + ((i * 29) % 40)}%`,
+            rotate: `${(i * 47) % 180}deg`,
+            background: CONFETTI[i % CONFETTI.length],
+            animationDelay: `${(i % 6) * 70}ms`,
+          }}
+        />
       ))}
     </div>
   );
 }
+
+const sanPiece = (san: string): PieceType =>
+  san.startsWith("O") ? "k" : /^[KQRBN]/.test(san) ? (san[0].toLowerCase() as PieceType) : "p";
+
+const VALUE: Record<string, number> = { q: 9, r: 5, b: 3, n: 3, p: 1 };
 
 export function Plateau({ gameId }: { gameId: string }) {
   const [info, setInfo] = useState<Info | null>(null);
@@ -91,7 +102,6 @@ export function Plateau({ gameId }: { gameId: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [promo, setPromo] = useState<{ from: Square; to: Square } | null>(null);
   const [confirmResign, setConfirmResign] = useState(false);
-  const [resultOpen, setResultOpen] = useState(true);
   const [now, setNow] = useState(() => Date.now());
 
   const stateRef = useRef<State | null>(null);
@@ -165,6 +175,11 @@ export function Plateau({ gameId }: { gameId: string }) {
 
   // ---------- Position ----------
   const position = useMemo(() => (info ? replay(info.initialFen, moves) : null), [info, moves]);
+  const history = useMemo(() => position?.chess.history({ verbose: true }) ?? [], [position]);
+  const taken = (by: Color): PieceType[] =>
+    history
+      .flatMap((m) => (m.captured && (m.color === "w") === (by === "white") ? [m.captured as PieceType] : []))
+      .sort((a, b) => VALUE[b] - VALUE[a]);
   const playing = state ? PLAYING.has(state.status) : false;
   const turn: Color | null = position ? (position.chess.turn() === "w" ? "white" : "black") : null;
   const myTurn = playing && info !== null && turn === info.color;
@@ -203,7 +218,7 @@ export function Plateau({ gameId }: { gameId: string }) {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     cg.current = Chessground(boardEl.current, {
       coordinates: true,
-      animation: { enabled: !reduced, duration: 200 },
+      animation: { enabled: !reduced, duration: 280 },
       highlight: { lastMove: false, check: true },
       premovable: { enabled: false },
       drawable: { enabled: false },
@@ -269,10 +284,10 @@ export function Plateau({ gameId }: { gameId: string }) {
   if (forbidden) {
     return (
       <div className={styles.center}>
-        <div className={`card ${styles.forbidden}`}>
+        <div className={styles.forbidden}>
           <Icon name="info" size={32} />
           <p>Cette partie ne se joue pas ici.</p>
-          <Link className="btn btn-primary" href="/classe">
+          <Link className="btn btn-accent btn-lg" href="/classe">
             <Icon name="arrow-left" /> Retour à ma classe
           </Link>
         </div>
@@ -282,32 +297,13 @@ export function Plateau({ gameId }: { gameId: string }) {
 
   const result = state && info && opponent && !playing ? resultText(state, info.color, opponent.name) : null;
   const me = info ? (info.color === "white" ? info.white : info.black) : null;
-  const endActions = result && (
-    <div className={styles.endActions}>
-      {opponent && (
-        <Link className="btn btn-accent btn-lg btn-block" href={`/classe?defier=${encodeURIComponent(opponent.id)}`}>
-          <Icon name="play" /> Rejouer
-        </Link>
-      )}
-      {result.kind !== "annulee" && (state?.moves.length ?? 0) > 0 && (
-        <Link className="btn btn-soft btn-block" href={`/mes-parties/${gameId}`}>
-          <Icon name="history" /> Revoir la partie
-        </Link>
-      )}
-      <Link className="btn btn-ghost btn-block" href="/classe">
-        Ma classe
-      </Link>
-    </div>
-  );
+  // Les derniers coups, par tours entiers (Blancs à gauche, Noirs à droite).
+  const recent = history.slice(Math.max(0, Math.ceil(history.length / 2) * 2 - 8));
 
   return (
     <div className={styles.layout}>
-      <Link href="/classe" className={`btn btn-ghost ${styles.back}`}>
-        <Icon name="arrow-left" /> Ma classe
-      </Link>
-
-      <div className={styles.boardColumn}>
-        {/* Les barres gardent leur place avant l'arrivée de la partie : le plateau ne bouge pas. */}
+      {/* Les bandeaux gardent leur place avant l'arrivée de la partie : le plateau ne bouge pas. */}
+      <div className={styles.opponent}>
         {info && opponent && opponentColor ? (
           <PlayerBar
             id={opponent.id}
@@ -315,40 +311,43 @@ export function Plateau({ gameId }: { gameId: string }) {
             color={opponentColor}
             clock={info.clock ? clockOf(opponentColor) : null}
             active={playing && turn === opponentColor}
+            taken={taken(opponentColor)}
           />
         ) : (
           <div className={styles.player} aria-hidden />
         )}
-        <div className={styles.boardWrap}>
-          <div ref={boardEl} className={`pomaboard ${styles.board}`} />
-          {promo && (
-            <div className={styles.promo} role="dialog" aria-label="Choisis ta pièce">
-              <p className={styles.promoTitle}>Choisis ta pièce</p>
-              <div className={styles.promoGrid}>
-                {PROMOTIONS.map((p) => (
-                  <button
-                    key={p.role}
-                    type="button"
-                    className={styles.promoButton}
-                    onClick={() => {
-                      const { from, to } = promo;
-                      setPromo(null);
-                      void play(`${from}${to}${p.role}`);
-                    }}
-                  >
-                    <span aria-hidden className={styles.promoIcon}>
-                      {p.icon}
-                    </span>
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-              <button type="button" className="btn btn-ghost" onClick={() => setPromo(null)}>
-                Retour
-              </button>
+      </div>
+
+      <div className={styles.boardWrap}>
+        <div ref={boardEl} className={`pomaboard ${styles.board}`} />
+        {promo && info && (
+          <div className={`papier ${styles.promo}`} role="dialog" aria-label="Choisis ta pièce">
+            <p className={styles.promoTitle}>Choisis ta pièce</p>
+            <div className={styles.promoGrid}>
+              {PROMOTIONS.map((p) => (
+                <button
+                  key={p.role}
+                  type="button"
+                  className={styles.promoButton}
+                  onClick={() => {
+                    const { from, to } = promo;
+                    setPromo(null);
+                    void play(`${from}${to}${p.role}`);
+                  }}
+                >
+                  <ChessPiece type={p.role} color={info.color} className={styles.promoIcon} />
+                  {p.label}
+                </button>
+              ))}
             </div>
-          )}
-        </div>
+            <button type="button" className="btn btn-ghost" onClick={() => setPromo(null)}>
+              Retour
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className={styles.me}>
         {info && me ? (
           <PlayerBar
             id={me.id}
@@ -356,57 +355,80 @@ export function Plateau({ gameId }: { gameId: string }) {
             color={info.color}
             clock={info.clock ? clockOf(info.color) : null}
             active={playing && turn === info.color}
+            taken={taken(info.color)}
           />
         ) : (
           <div className={styles.player} aria-hidden />
         )}
       </div>
 
-      <aside className={styles.side}>
+      <section className={styles.side} aria-label="La partie">
         {!info && !lost && (
           <p className="notice">
             <span className="spinner" /> Chargement de la partie…
           </p>
         )}
-        {lost && playing && (
+        {lost && (playing || !info) && (
           <p className="notice notice-accent">
             <span className="spinner" /> Connexion perdue. On reconnecte…
           </p>
         )}
+        {!info && lost && (
+          <Link className="btn btn-outline" href="/classe">
+            <Icon name="arrow-left" /> Ma classe
+          </Link>
+        )}
 
-        {result ? (
-          <div className={`card ${styles.resultSmall}`} role="status">
-            <ResultBadge kind={result.kind} size={48} />
-            <div>
-              <h1 className={styles.resultSmallTitle}>{result.title}</h1>
-              {result.detail && <p className="small">{result.detail.trim()}</p>}
+        {result && me && opponent ? (
+          <div className={`soleil ${styles.result}`} role="status">
+            {result.kind === "gagnee" && <Party />}
+            <Face id={me.id} mood={result.kind === "gagnee" ? "happy" : "open"} className={styles.resultFace} />
+            <h1 className={styles.resultTitle}>{result.title}</h1>
+            <p className={styles.resultDetail}>{result.detail.trim()}</p>
+            <div className={styles.endActions}>
+              <Link
+                className="btn btn-primary btn-lg btn-block"
+                href={`/classe?defier=${encodeURIComponent(opponent.id)}`}
+              >
+                Rejouer
+              </Link>
+              {result.kind !== "annulee" && (state?.moves.length ?? 0) > 0 && (
+                <Link className="btn btn-outline btn-block" href={`/mes-parties/${gameId}`}>
+                  Revoir la partie
+                </Link>
+              )}
+              <Link className="btn btn-outline btn-block" href="/classe">
+                Ma classe
+              </Link>
             </div>
-            {endActions}
           </div>
         ) : (
           info &&
           opponent && (
             <>
-              <div className={`${styles.turn} ${myTurn ? styles.turnMine : ""}`} aria-live="polite">
-                <span className={styles.turnDot} aria-hidden />
+              <h1 className={styles.turn} aria-live="polite">
                 {myTurn ? "À toi de jouer !" : `À ${opponent.name} de jouer`}
-              </div>
+              </h1>
 
-              <div className={`card ${styles.lastMove}`}>
-                <span className="eyebrow">Dernier coup</span>
-                <span className={styles.lastMoveValue}>
-                  {position?.lastSan ? frenchSan(position.lastSan) : "Aucun coup joué."}
-                </span>
-              </div>
+              {recent.length > 0 && (
+                <ol className={styles.moves} aria-label="Derniers coups">
+                  {recent.map((m, i) => (
+                    <li key={history.length - recent.length + i}>
+                      <ChessPiece type={sanPiece(m.san)} color={m.color === "w" ? "white" : "black"} size={26} onFelt />
+                      {frenchSan(m.san)}
+                    </li>
+                  ))}
+                </ol>
+              )}
 
               {state?.drawOffer === opponentColor && (
-                <div className={`card ${styles.offer}`} role="alert">
+                <div className={`soleil ${styles.offer}`} role="alert">
                   <p>
-                    <Icon name="handshake" /> <strong>{opponent.name}</strong> propose la nulle.
+                    <strong>{opponent.name}</strong> propose la nulle : personne ne gagne.
                   </p>
                   <div className={styles.row}>
                     <button className="btn btn-primary" type="button" onClick={() => act(() => nulle(gameId, "yes"))}>
-                      <Icon name="check" /> Accepter
+                      Accepter
                     </button>
                     <button className="btn btn-outline" type="button" onClick={() => act(() => nulle(gameId, "no"))}>
                       Non
@@ -421,7 +443,7 @@ export function Plateau({ gameId }: { gameId: string }) {
               )}
 
               {gone && (
-                <div className={`card ${styles.offer}`} role="status">
+                <div className={`soleil ${styles.offer}`} role="status">
                   <p>
                     <strong>{opponent.name}</strong> a quitté la partie.
                   </p>
@@ -430,7 +452,7 @@ export function Plateau({ gameId }: { gameId: string }) {
                       <p>Tu pourras gagner dans {claimIn} s s&apos;il ne revient pas.</p>
                     ) : (
                       <button
-                        className="btn btn-accent btn-lg"
+                        className="btn btn-primary btn-lg"
                         type="button"
                         onClick={() => act(() => reclamerVictoire(gameId))}
                       >
@@ -455,11 +477,10 @@ export function Plateau({ gameId }: { gameId: string }) {
                     disabled={state?.drawOffer === info.color}
                     onClick={() => act(() => nulle(gameId, "yes"))}
                   >
-                    <Icon name="handshake" /> Proposer nulle
+                    Proposer nulle
                   </button>
                 )}
                 <button className="btn btn-outline" type="button" onClick={() => setConfirmResign(true)}>
-                  <Icon name={canAbort ? "undo" : "flag"} />
                   {canAbort ? "Annuler la partie" : "Abandonner"}
                 </button>
               </div>
@@ -467,30 +488,7 @@ export function Plateau({ gameId }: { gameId: string }) {
             </>
           )
         )}
-      </aside>
-
-      {result && resultOpen && (
-        <div
-          className="scrim"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="resultat-titre"
-          onClick={(e) => e.target === e.currentTarget && setResultOpen(false)}
-        >
-          <div className={`dialog ${styles.result} ${styles[result.kind]}`}>
-            {result.kind === "gagnee" && <Party />}
-            <ResultBadge kind={result.kind} size={96} />
-            <h2 id="resultat-titre" className={styles.resultTitle}>
-              {result.title}
-            </h2>
-            {result.detail && <p className={styles.resultDetail}>{result.detail.trim()}</p>}
-            {endActions}
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setResultOpen(false)}>
-              Voir le plateau
-            </button>
-          </div>
-        </div>
-      )}
+      </section>
 
       {confirmResign && (
         <div className="scrim scrim-sheet" role="dialog" aria-modal="true" aria-labelledby="confirm-titre">
@@ -524,50 +522,40 @@ export function Plateau({ gameId }: { gameId: string }) {
   );
 }
 
-const BADGES: Record<Result["kind"], IconName> = {
-  gagnee: "trophy",
-  perdue: "sprout",
-  nulle: "handshake",
-  annulee: "undo",
-};
-
-function ResultBadge({ kind, size }: { kind: Result["kind"]; size: number }) {
-  return (
-    <span className={`${styles.badge} ${styles[`badge-${kind}`]}`} style={{ width: size, height: size }}>
-      <Icon name={BADGES[kind]} size={Math.round(size * 0.5)} />
-    </span>
-  );
-}
-
 function PlayerBar({
   id,
   name,
   color,
   clock,
   active,
+  taken,
 }: {
   id: string;
   name: string;
   color: Color;
   clock: number | null;
   active: boolean;
+  /** Pièces prises à l'autre, les plus fortes d'abord. */
+  taken: PieceType[];
 }) {
   const low = clock !== null && clock < 30_000;
+  const other = color === "white" ? "black" : "white";
   return (
-    <div className={styles.player}>
-      <Avatar id={id} name={name === "Toi" ? id : name} size={40} />
+    <div className={`${active ? "soleil" : ""} ${styles.player}`}>
+      <Avatar id={id} name={name === "Toi" ? id : name} size={48} mood={active ? "down" : "open"} />
       <span className={styles.playerName}>
         <span className={styles.playerLabel}>{name}</span>
         <span className={styles.playerColor}>
-          <span className={`${styles.colorDot} ${styles[color]}`} aria-hidden />
           {color === "white" ? "Blancs" : "Noirs"}
+          <span className={styles.taken} aria-hidden>
+            {taken.map((t, i) => (
+              <ChessPiece key={i} type={t} color={other} size={18} onFelt={!active} />
+            ))}
+          </span>
         </span>
       </span>
       {clock !== null && (
-        <span
-          className={`${styles.clock} ${active ? styles.clockActive : ""} ${active && low ? styles.clockLow : ""}`}
-          aria-label={`Pendule de ${name}`}
-        >
+        <span className={`${styles.clock} ${active && low ? styles.clockLow : ""}`} aria-label={`Pendule de ${name}`}>
           {formatClock(clock)}
         </span>
       )}

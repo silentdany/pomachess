@@ -1,6 +1,7 @@
 import { CLOCKS as ALLOWED_CLOCKS, type Rule } from "@/lib/rules";
 
 import styles from "./maitre.module.css";
+import { RuleSentence } from "./rule-sentence";
 
 /** Champs d'une règle (cadences, horaires, week-end), à placer dans un StatusForm. */
 export function RuleFields({ rule }: { rule: Rule }) {
@@ -56,6 +57,8 @@ export function RuleFields({ rule }: { rule: Rule }) {
           <input type="checkbox" name="weekend" defaultChecked={rule.weekend} />
         </label>
       </fieldset>
+
+      <RuleSentence initial={rule} />
     </>
   );
 }

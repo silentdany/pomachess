@@ -51,6 +51,19 @@ export async function listGroups(schoolId: string): Promise<GroupSummary[]> {
   return rows.map((r) => ({ ...r, ownRule: r.ownRule === true }));
 }
 
+/** Élèves de chaque groupe de l'école. */
+export async function groupStudents(schoolId: string): Promise<Map<string, string[]>> {
+  const rows = await db
+    .select({ groupId: schema.members.groupId, id: schema.members.lichessId })
+    .from(schema.members)
+    .innerJoin(schema.groups, eq(schema.members.groupId, schema.groups.id))
+    .where(eq(schema.groups.schoolId, schoolId))
+    .orderBy(asc(schema.members.lichessId));
+  const out = new Map<string, string[]>();
+  for (const r of rows) out.set(r.groupId, [...(out.get(r.groupId) ?? []), r.id]);
+  return out;
+}
+
 /** Ids des élèves placés dans au moins un groupe de l'école. */
 export async function groupedIds(schoolId: string): Promise<Set<string>> {
   const rows = await db

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import { Icon } from "@/components/icon";
+import { CLASS_MSG_OPTION, CLASS_TEAM_OPTION } from "@/lib/lichess-class";
 
 import styles from "./aide.module.css";
 import { PublicShell } from "./public-shell";
@@ -17,40 +18,33 @@ type Step = { title: string; body: ReactNode; link?: { href: string; label: stri
 
 const MAITRE: Step[] = [
   {
-    title: "Créer le club",
+    title: "Créer la classe et les comptes",
     body: (
       <>
-        Sur Lichess, créez une équipe <strong>fermée</strong> (adhésion sur demande). Vous en êtes le chef. C&apos;est
-        le club de l&apos;école : seuls ses membres peuvent jouer ici.
-      </>
-    ),
-    link: { href: "https://lichess.org/team/form", label: "Créer l'équipe sur Lichess", external: true },
-  },
-  {
-    title: "Créer les comptes",
-    body: (
-      <>
-        Dans Lichess Classes, un compte par élève, avec le <strong>mode enfant</strong> (pas de chat sur Lichess).
-        Gardez chez vous la liste pseudo → élève : PomaChess ne connaît que les pseudos.
+        Dans Lichess Classes, créez <strong>une seule classe pour toute l&apos;école</strong> (100 élèves au plus) et
+        un compte par élève. Le <strong>mode enfant</strong> y est activé : pas de chat sur Lichess. Gardez chez vous la
+        liste pseudo → élève : PomaChess ne connaît que les pseudos.
       </>
     ),
     link: { href: "https://lichess.org/class", label: "Ouvrir Lichess Classes", external: true },
   },
   {
-    title: "Relier l'école",
+    title: "Régler deux cases",
     body: (
       <>
-        Sur l&apos;accueil de PomaChess, « Espace maître », puis connexion Lichess. Collez le lien du club : PomaChess
-        vérifie que vous en êtes chef et qu&apos;il est fermé.
+        Dans les réglages de la classe, <strong>cochez</strong> «&nbsp;{CLASS_TEAM_OPTION}&nbsp;» : les élèves entrent tout seuls
+        dans l&apos;équipe. <strong>Laissez décoché</strong> «&nbsp;{CLASS_MSG_OPTION}&nbsp;» : cochée, cette case laisse les
+        élèves s&apos;écrire sur lichess.org, même en mode enfant.
       </>
     ),
   },
   {
-    title: "Faire entrer les élèves",
+    title: "Relier l'école",
     body: (
       <>
-        Chaque élève se connecte avec son compte et demande à rejoindre le club. Vous acceptez les demandes depuis le
-        tableau de bord.
+        Sur l&apos;accueil de PomaChess, « Espace maître », puis connexion Lichess. Collez le lien de la classe :
+        PomaChess vérifie que vous en êtes l&apos;enseignant. Un club Lichess fermé marche aussi, si vous en êtes chef ;
+        les élèves demandent alors à le rejoindre, et vous acceptez depuis le tableau de bord.
       </>
     ),
   },
@@ -97,8 +91,8 @@ const ELEVE: Step[] = [
     title: "Défier un copain",
     body: (
       <>
-        Dans <strong>Ma classe</strong>, choisis un copain « En ligne » et touche <strong>Défier</strong>, puis le
-        temps. Quand il dit oui, la partie commence.
+        Dans <strong>Ma classe</strong>, touche un copain qui a les yeux ouverts. Choisis le temps, puis touche{" "}
+        <strong>Défier</strong>. Quand il dit oui, la partie commence.
       </>
     ),
   },
@@ -134,6 +128,10 @@ const LIMITES: { title: string; body: ReactNode }[] = [
   {
     title: "Seulement dans l'appli",
     body: "Les groupes, horaires et cadences s'appliquent dans PomaChess, pas sur le site lichess.org.",
+  },
+  {
+    title: "Messages sur Lichess",
+    body: `PomaChess n'a aucun message. Sur lichess.org, vérifiez que « ${CLASS_MSG_OPTION}&nbsp;» reste décoché dans votre classe.`,
   },
   {
     title: "Appli ouverte",

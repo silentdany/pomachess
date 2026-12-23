@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { EleveShell } from "@/app/eleve-shell";
+import { Avatar } from "@/components/avatar";
 import { Icon } from "@/components/icon";
+import { ChessPiece } from "@/components/piece";
 import { schoolGames } from "@/lib/activity";
 import { classGames, weekStart } from "@/lib/activity-logic";
 import { type GameOutcome, tableState } from "@/lib/event-logic";
@@ -43,6 +45,17 @@ export default async function MaClasse({ searchParams }: PageProps<"/classe">) {
   const initialPick = self?.now && rematch ? rematch.id : null;
 
   const playing = access && self && !self.paused;
+  // Lu sur Lichess (en cache quelques minutes) : la page s'affiche sans attendre.
+  const goal = access && (
+    <Suspense fallback={<GoalCard goal={access.school.weeklyGoal} done={null} mine={null} />}>
+      <ClassGoal
+        schoolId={access.school.id}
+        timeZone={access.school.timezone}
+        goal={access.school.weeklyGoal}
+        me={session.id}
+      />
+    </Suspense>
+  );
 
   return (
     <EleveShell active="classe" me={{ id: session.id, name: session.username }} school={access?.school.name}>
@@ -52,7 +65,7 @@ export default async function MaClasse({ searchParams }: PageProps<"/classe">) {
           {playing &&
             (self.now ? (
               <span className="pill pill-green">
-                <span aria-hidden>●</span> Tu peux jouer
+                Tu peux jouer
               </span>
             ) : (
               <span className="pill pill-accent">
@@ -72,60 +85,35 @@ export default async function MaClasse({ searchParams }: PageProps<"/classe">) {
           </Link>
         )}
 
-        <div className={styles.columns}>
-          <div className={styles.mainColumn}>
-            {!access && (
-              <p className="notice">
-                <Icon name="info" />
-                <span>Tu n&apos;es pas encore dans un groupe de l&apos;école. Demande à ton maître.</span>
-              </p>
-            )}
-
-            {self?.paused && (
-              <p className="notice notice-accent">
-                <Icon name="pause" />
-                <span>Les parties sont en pause pour toi. Demande à ton maître.</span>
-              </p>
-            )}
-
-            {playing && (
-              <ClasseLive
-                friends={friends}
-                canPlayNow={self.now}
-                windows={self.windows}
-                // Nouveau rendu toutes les deux minutes : les horaires passent.
-                refreshMs={120_000}
-                rounds={rounds}
-                swiss={swiss}
-                initialPick={initialPick}
-              />
-            )}
+        {!access && (
+          <div className={styles.alone}>
+            <Avatar id={session.id} name={session.username} size={120} />
+            <p>Tu n&apos;es pas encore dans un groupe de l&apos;école. Demande à ton maître.</p>
           </div>
+        )}
 
-          {access && (
-            <aside className={styles.aside}>
-              {/* Lu sur Lichess (en cache quelques minutes) : la page s'affiche sans attendre. */}
-              <Suspense fallback={<GoalCard goal={access.school.weeklyGoal} done={null} mine={null} />}>
-                <ClassGoal
-                  schoolId={access.school.id}
-                  timeZone={access.school.timezone}
-                  goal={access.school.weeklyGoal}
-                  me={session.id}
-                />
-              </Suspense>
-              <Link href="/mes-parties" className={styles.historyLink}>
-                <span className={styles.historyIcon}>
-                  <Icon name="history" size={22} />
-                </span>
-                <span>
-                  <strong>Mes parties</strong>
-                  <span className="small">Revois tes parties coup par coup.</span>
-                </span>
-                <Icon name="chevron-right" />
-              </Link>
-            </aside>
-          )}
-        </div>
+        {access && self?.paused && (
+          <div className={styles.alone}>
+            <Avatar id={session.id} name={session.username} size={120} mood="sleep" />
+            <p>Les parties sont en pause pour toi. Demande à ton maître.</p>
+          </div>
+        )}
+
+        {playing ? (
+          <ClasseLive
+            friends={friends}
+            canPlayNow={self.now}
+            windows={self.windows}
+            // Nouveau rendu toutes les deux minutes : les horaires passent.
+            refreshMs={120_000}
+            rounds={rounds}
+            swiss={swiss}
+            initialPick={initialPick}
+            goal={goal}
+          />
+        ) : (
+          goal
+        )}
       </div>
     </EleveShell>
   );
@@ -152,52 +140,39 @@ async function weekProgress(schoolId: string, timeZone: string, me: string) {
   };
 }
 
-/** Anneau de progression : toute la classe joue ensemble vers le même but. */
+/** Toute la classe fait avancer le même pion. Sur la huitième case, il devient dame. */
 function GoalCard({ goal, done, mine }: { goal: number; done: number | null; mine: number | null }) {
   const reached = done !== null && done >= goal;
-  const ratio = Math.min(1, (done ?? 0) / goal);
-  const R = 42;
-  const C = 2 * Math.PI * R;
+  const step = reached ? 7 : Math.min(6, Math.floor(((done ?? 0) / goal) * 7));
   return (
-    <section className={`${styles.goal} ${reached ? styles.goalReached : ""}`} aria-labelledby="objectif">
-      <h2 id="objectif" className="eyebrow">
-        Objectif de la classe
-      </h2>
-      <div className={styles.goalBody}>
-        <div
-          className={styles.ring}
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={goal}
-          aria-valuenow={done ?? 0}
-          aria-label="Parties jouées par la classe"
-        >
-          <svg viewBox="0 0 100 100" aria-hidden>
-            <circle cx="50" cy="50" r={R} className={styles.ringTrack} />
-            <circle
-              cx="50"
-              cy="50"
-              r={R}
-              className={styles.ringFill}
-              strokeDasharray={C}
-              strokeDashoffset={C * (1 - ratio)}
-            />
-          </svg>
-          <span className={styles.ringValue}>
-            {reached ? <Icon name="star" size={30} /> : done === null ? "…" : done}
-          </span>
-        </div>
-        <div className={styles.goalText}>
-          <p>
-            {goal} {goal > 1 ? "parties" : "partie"} entre copains cette semaine
-            {reached ? " : bravo, c'est gagné !" : "."}
-          </p>
-          <p className="small">
-            {done === null ? "On compte les parties…" : `${done} sur ${goal}`}
-            {mine !== null && mine > 0 && ` · dont ${mine} ${mine > 1 ? "parties" : "partie"} pour toi`}
-          </p>
-        </div>
+    <section className={styles.goal} aria-labelledby="objectif">
+      <div className={styles.goalHead}>
+        <h2 id="objectif" className={styles.goalTitle}>
+          Objectif de la classe
+        </h2>
+        <span className={styles.goalCount}>{done === null ? "…" : `${done} sur ${goal}`}</span>
       </div>
+      <div
+        className={styles.walk}
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={goal}
+        aria-valuenow={Math.min(goal, done ?? 0)}
+        aria-label="Parties jouées par la classe"
+      >
+        {Array.from({ length: 8 }, (_, i) => (
+          <span key={i} className={i < step ? `${styles.walkSquare} ${styles.walked}` : styles.walkSquare}>
+            {i === step && <ChessPiece type={reached ? "q" : "p"} color="white" />}
+            {i === 7 && !reached && <ChessPiece type="q" color="white" className={styles.ghost} />}
+          </span>
+        ))}
+      </div>
+      <p className={styles.goalText}>
+        {goal} {goal > 1 ? "parties" : "partie"} entre copains cette semaine
+        {reached ? " : bravo, c'est gagné !" : ", et le pion devient dame."}
+        {done === null && " On compte les parties…"}
+        {mine !== null && mine > 0 && ` Tu en as joué ${mine}.`}
+      </p>
     </section>
   );
 }

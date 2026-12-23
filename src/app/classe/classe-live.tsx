@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
-import { Avatar } from "@/components/avatar";
 import { Icon } from "@/components/icon";
+import { Face } from "@/components/piece";
 import { type ChallengeStreamEvent, type LiveEvent, readNdjson } from "@/lib/live";
+import type { Mood } from "@/lib/pieces";
 
 import { useLiveEvents } from "../use-live-events";
 import { accepterDefi, annulerDefi, quitterTournoi, refuserDefi, rejoindreTournoi } from "./actions";
@@ -14,7 +15,10 @@ import styles from "./classe.module.css";
 
 type Status = { name: string; online: boolean; playing: boolean };
 type Incoming = { id: string; de: { id: string; name: string }; minutes: number; ronde: boolean };
-type Outgoing = { to: string; minutes: number; id?: string; abort: AbortController };
+type Outgoing = { to: string; name: string; minutes: number; id?: string; abort: AbortController };
+/** Ce que le copain (ou Lichess) a répondu au dernier défi : affiché dans le panneau. */
+type Reply = { to: string; title: string; text: string };
+type State = "inconnu" | "partie" | "en-ligne" | "hors-ligne";
 
 const STATUS_POLL_MS = 15_000;
 
@@ -42,6 +46,7 @@ export function ClasseLive({
   rounds,
   swiss,
   initialPick,
+  goal,
 }: {
   friends: Friend[];
   canPlayNow: boolean;
@@ -49,8 +54,10 @@ export function ClasseLive({
   refreshMs: number;
   rounds: RoundCard[];
   swiss: SwissCard[];
-  /** Copain dont le choix du temps est déjà ouvert (« Rejouer » en fin de partie). */
+  /** Copain déjà choisi à l'ouverture (« Rejouer » en fin de partie). */
   initialPick: string | null;
+  /** Objectif de la classe, rendu côté serveur, posé sous le panneau. */
+  goal: ReactNode;
 }) {
   const router = useRouter();
   // Clé stable : un nouveau rendu serveur ne relance pas la lecture des statuts.
@@ -67,7 +74,9 @@ export function ClasseLive({
   const [statuses, setStatuses] = useState<Record<string, Status>>({});
   const [incoming, setIncoming] = useState<Incoming[]>([]);
   const [outgoing, setOutgoing] = useState<Outgoing | null>(null);
-  const [picking, setPicking] = useState<string | null>(initialPick);
+  const [picked, setPicked] = useState<string | null>(initialPick);
+  const [minutes, setMinutes] = useState(10);
+  const [reply, setReply] = useState<Reply | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -131,11 +140,12 @@ export function ClasseLive({
 
   // ---------- Actions ----------
   /** Défi à un copain, ou défi de ronde (`ronde` : l'adversaire et la cadence viennent de la table). */
-  async function challenge(friendId: string, minutes: number, ronde?: string) {
-    setPicking(null);
+  async function challenge(friendId: string, name: string, minutes: number, ronde?: string) {
+    setReply(null);
     setNotice(null);
     const abort = new AbortController();
-    setOutgoing({ to: friendId, minutes, abort });
+    const failed = (title: string, text: string) => setReply({ to: friendId, title, text });
+    setOutgoing({ to: friendId, name, minutes, abort });
     let gameId: string | undefined;
     let createdId: string | undefined;
     try {
@@ -146,7 +156,7 @@ export function ClasseLive({
         signal: abort.signal,
       });
       if (!res.ok || !res.body) {
-        setNotice("Tu ne peux pas défier ce copain maintenant.");
+        failed("Pas maintenant", "Tu ne peux pas défier ce copain maintenant.");
       } else {
         for await (const ev of readNdjson<ChallengeStreamEvent>(res.body)) {
           if (ev.type === "defi-cree") {
@@ -154,10 +164,10 @@ export function ClasseLive({
             setOutgoing((o) => (o && o.abort === abort ? { ...o, id: ev.id } : o));
           } else if (ev.type === "defi-fin") {
             if (ev.etat === "accepte") gameId = createdId;
-            else if (ev.etat === "refuse") setNotice(`${nameOf(friendId)} ne peut pas jouer maintenant.`);
-            else if (ev.etat === "expire") setNotice(`${nameOf(friendId)} n'a pas répondu.`);
+            else if (ev.etat === "refuse") failed("Plus tard !", `${name} ne peut pas jouer maintenant.`);
+            else if (ev.etat === "expire") failed("Pas de réponse", `${name} n'a pas répondu.`);
           } else if (ev.type === "erreur") {
-            setNotice(ev.message);
+            failed("Ça n'a pas marché", ev.message);
           }
         }
       }
@@ -188,42 +198,54 @@ export function ClasseLive({
   }
 
   const challengeIn = incoming[0];
-  const pickedFriend = picking ? friends.find((f) => f.id === picking) : undefined;
+  const stateOf = (id: string): State => {
+    const s = statuses[id];
+    return !s ? "inconnu" : s.playing ? "partie" : s.online ? "en-ligne" : "hors-ligne";
+  };
 
   // Les copains disponibles d'abord, puis ceux en partie, puis les autres.
-  const rank = (id: string) => {
-    const s = statuses[id];
-    return !s ? 3 : s.online && !s.playing ? 0 : s.playing ? 1 : 2;
+  const RANK: Record<State, number> = { "en-ligne": 0, partie: 1, "hors-ligne": 2, inconnu: 3 };
+  const ordered = [...friends].sort(
+    (a, b) => RANK[stateOf(a.id)] - RANK[stateOf(b.id)] || nameOf(a.id).localeCompare(nameOf(b.id), "fr"),
+  );
+  const here = friends.filter((f) => stateOf(f.id) === "en-ligne").length;
+  const known = friends.some((f) => statuses[f.id]);
+
+  const choose = (id: string) => {
+    if (outgoing) return; // un défi à la fois : on l'annule d'abord
+    setReply(null);
+    setPicked(id);
   };
-  const ordered = [...friends].sort((a, b) => rank(a.id) - rank(b.id) || nameOf(a.id).localeCompare(nameOf(b.id), "fr"));
+  const close = () => {
+    setReply(null);
+    setPicked(null);
+  };
 
   return (
     <>
       {challengeIn && (
         <div className="scrim" role="dialog" aria-modal="true" aria-labelledby="defi-titre">
-          <div className={`dialog ${styles.incoming}`}>
-            <div className={styles.incomingAvatar}>
-              <Avatar id={challengeIn.de.id} name={challengeIn.de.name} size={88} />
-            </div>
-            {challengeIn.ronde && <p className="pill pill-green">Ta partie de la ronde</p>}
-            <h2 id="defi-titre" className="dialog-title">
-              {challengeIn.de.name} veut jouer !
+          <div className={`soleil ${styles.incoming}`}>
+            <Face id={challengeIn.de.id} mood="happy" className={styles.incomingFace} />
+            <h2 id="defi-titre" className={styles.incomingTitle}>
+              {challengeIn.de.name} veut jouer&nbsp;!
             </h2>
-            <p className="pill pill-accent">
-              <Icon name="clock" size={14} /> {challengeIn.minutes} min
+            <p className={styles.incomingText}>
+              {challengeIn.ronde && "Ta partie de la ronde. "}
+              {challengeIn.minutes} minutes chacun.
             </p>
-            <div className="dialog-actions">
+            <div className={styles.incomingActions}>
               <button
-                className="btn btn-accent btn-lg btn-block"
+                className={`btn btn-primary ${styles.yes}`}
                 type="button"
                 disabled={busy}
                 autoFocus
                 onClick={() => answer(challengeIn, true)}
               >
-                <Icon name="check" /> Oui
+                Oui&nbsp;!
               </button>
               <button
-                className="btn btn-ghost btn-block"
+                className={`btn btn-outline ${styles.no}`}
                 type="button"
                 disabled={busy}
                 onClick={() => answer(challengeIn, false)}
@@ -231,55 +253,6 @@ export function ClasseLive({
                 Pas maintenant
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {pickedFriend && !outgoing && (
-        <div
-          className="scrim scrim-sheet"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="temps-titre"
-          onClick={(e) => e.target === e.currentTarget && setPicking(null)}
-        >
-          <div className="dialog">
-            <Avatar id={pickedFriend.id} name={nameOf(pickedFriend.id)} size={64} />
-            <h2 id="temps-titre" className="dialog-title">
-              Défier {nameOf(pickedFriend.id)}
-            </h2>
-            <p className="muted">Combien de temps pour chacun ?</p>
-            <div className={styles.clocks} role="group" aria-label="Choisis le temps">
-              {pickedFriend.clocks.map((m) => (
-                <button key={m} className={styles.clock} type="button" onClick={() => challenge(pickedFriend.id, m)}>
-                  <Icon name="clock" size={22} />
-                  <span className={styles.clockValue}>{m}</span>
-                  <span className={styles.clockUnit}>min</span>
-                </button>
-              ))}
-            </div>
-            <button className="btn btn-ghost btn-block" type="button" onClick={() => setPicking(null)}>
-              Annuler
-            </button>
-          </div>
-        </div>
-      )}
-
-      {outgoing && (
-        <div className="scrim scrim-sheet" role="dialog" aria-modal="true" aria-labelledby="attente-titre">
-          <div className="dialog">
-            <div className={styles.waitingAvatar}>
-              <Avatar id={outgoing.to} name={nameOf(outgoing.to)} size={72} />
-            </div>
-            <h2 id="attente-titre" className="dialog-title" role="status">
-              On attend {nameOf(outgoing.to)}…
-            </h2>
-            <p className="muted">
-              Défi envoyé · {outgoing.minutes} min. Dès que {nameOf(outgoing.to)} dit oui, la partie commence.
-            </p>
-            <button className="btn btn-outline btn-block" type="button" onClick={cancel}>
-              Annuler le défi
-            </button>
           </div>
         </div>
       )}
@@ -296,7 +269,7 @@ export function ClasseLive({
           key={r.eventId}
           round={r}
           canSend={!outgoing && live}
-          onPlay={() => r.opponent && challenge(r.opponent.id, r.minutes, r.eventId)}
+          onPlay={() => r.opponent && challenge(r.opponent.id, r.opponent.name, r.minutes, r.eventId)}
         />
       ))}
 
@@ -316,56 +289,210 @@ export function ClasseLive({
         </div>
       )}
 
-      <section aria-labelledby="copains" className={styles.friends}>
-        <div className={styles.sectionHead}>
-          <h2 id="copains" className={styles.subtitle}>
-            Mes copains
-          </h2>
-          {!live && (
-            <span className="pill">
-              <span className="spinner" style={{ width: 12, height: 12, borderWidth: 2 }} /> connexion…
-            </span>
-          )}
-        </div>
-        {friends.length === 0 ? (
-          <div className={styles.empty}>
-            <Icon name="users" size={32} />
-            <p>Pas encore de copains. Ton maître va t&apos;ajouter à un groupe.</p>
+      <div className={styles.columns}>
+        <section aria-labelledby="copains" className={styles.friends}>
+          <div className={styles.sectionHead}>
+            <h2 id="copains" className={styles.subtitle}>
+              Avec qui tu joues&nbsp;?
+            </h2>
+            {friends.length > 0 && (
+              <span className={styles.count}>
+                {!live
+                  ? "Connexion…"
+                  : !known
+                    ? ""
+                    : here === 0
+                      ? "Personne pour l'instant"
+                      : here === 1
+                        ? "1 copain est là"
+                        : `${here} copains sont là`}
+              </span>
+            )}
           </div>
-        ) : (
-          <ul className={styles.grid}>
-            {ordered.map(({ id, clocks, available }) => {
-              const s = statuses[id];
-              const state = !s ? "inconnu" : s.playing ? "partie" : s.online ? "en-ligne" : "hors-ligne";
-              const allowed = canPlayNow && available && clocks.length > 0;
-              const canChallenge = allowed && state === "en-ligne" && !outgoing && live;
-              return (
-                <li key={id} className={`${styles.friend} ${state === "en-ligne" && allowed ? styles.friendReady : ""}`}>
-                  <div className={styles.friendAvatar}>
-                    <Avatar id={id} name={nameOf(id)} size={56} />
-                    {state === "en-ligne" && <span className={styles.onlineDot} aria-hidden />}
-                  </div>
-                  <div className={styles.name}>{nameOf(id)}</div>
-                  <StatusLabel state={state} />
-                  {canPlayNow && !allowed && <div className={styles.notNow}>Pas maintenant</div>}
-                  <button
-                    className={`btn ${canChallenge ? "btn-primary" : "btn-soft"} btn-block ${styles.challenge}`}
-                    type="button"
-                    disabled={!canChallenge}
-                    onClick={() => setPicking(id)}
-                  >
-                    <Icon name="play" size={18} />
-                    Défier
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <p className={styles.quiet}>Pas de messages ici : on joue, c&apos;est tout.</p>
-      </section>
+          {friends.length === 0 ? (
+            <div className={styles.empty}>
+              <Icon name="users" size={32} />
+              <p>Pas encore de copains. Ton maître va t&apos;ajouter à un groupe.</p>
+            </div>
+          ) : (
+            <ul className={styles.grid}>
+              {ordered.map(({ id, clocks, available }) => (
+                <Mate
+                  key={id}
+                  id={id}
+                  name={nameOf(id)}
+                  state={stateOf(id)}
+                  blocked={canPlayNow && !(available && clocks.length > 0)}
+                  selected={!outgoing && picked === id}
+                  onPick={() => choose(id)}
+                />
+              ))}
+              <Fillers count={ordered.length} />
+            </ul>
+          )}
+          <p className={styles.quiet}>Pas de messages ici : on joue, c&apos;est tout.</p>
+        </section>
+
+        <aside className={styles.side}>
+          {friends.length > 0 || outgoing ? panel() : null}
+          {goal}
+        </aside>
+      </div>
     </>
   );
+
+  /** Le panneau : le copain choisi, le temps, et un seul gros bouton. Sur téléphone, il monte du bas. */
+  function panel() {
+    const id = outgoing?.to ?? reply?.to ?? picked;
+    const friend = friends.find((f) => f.id === id);
+    if (!id || (!friend && !outgoing && !reply)) {
+      return (
+        <section className={`soleil ${styles.panel} ${styles.panelIdle}`} aria-label="Défi">
+          <p>Touche un copain pour le défier.</p>
+        </section>
+      );
+    }
+
+    const name = outgoing?.name ?? nameOf(id);
+    const state = stateOf(id);
+    const clocks = friend?.clocks ?? [];
+    const time = clocks.includes(minutes) ? minutes : clocks[0];
+    const allowed = canPlayNow && friend?.available === true && time !== undefined;
+    const ready = !outgoing && !reply && allowed && state === "en-ligne";
+
+    let mood: Mood = "open";
+    let title = name;
+    let text: string;
+    if (outgoing) {
+      mood = "down";
+      title = `${name} réfléchit…`;
+      text = `Défi envoyé, ${outgoing.minutes} min. On attend sa réponse.`;
+    } else if (reply) {
+      ({ title, text } = reply);
+    } else if (!canPlayNow) {
+      mood = "sleep";
+      text = "Ce n'est pas l'heure de jouer.";
+    } else if (!allowed) {
+      mood = "sleep";
+      text = "Vous ne pouvez pas jouer ensemble maintenant.";
+    } else if (state === "partie") {
+      mood = "down";
+      text = "Une partie est en cours. Reviens dans un moment.";
+    } else if (state === "hors-ligne") {
+      mood = "sleep";
+      text = "Pas là pour le moment. Choisis une pièce réveillée.";
+    } else if (state === "inconnu") {
+      text = "On regarde qui est là…";
+    } else {
+      mood = "happy";
+      text = "Une partie de combien de temps ?";
+    }
+
+    return (
+      <section className={`soleil ${styles.panel}`} aria-label="Défi">
+        {!outgoing && (
+          <button type="button" className={`btn btn-ghost btn-icon ${styles.panelClose}`} aria-label="Fermer" onClick={close}>
+            <Icon name="x" />
+          </button>
+        )}
+        <Face id={id} mood={mood} className={styles.panelFace} />
+        <div className={styles.panelText} role="status">
+          <h3 className={styles.panelTitle}>{title}</h3>
+          <p>{text}</p>
+        </div>
+        <div className={styles.panelActions}>
+          {ready && (
+            <>
+              <div className={styles.clocks} role="group" aria-label="Choisis le temps">
+                {clocks.map((m) => (
+                  <button
+                    key={m}
+                    className={styles.clock}
+                    type="button"
+                    aria-pressed={m === time}
+                    onClick={() => setMinutes(m)}
+                  >
+                    {m} min
+                  </button>
+                ))}
+              </div>
+              <button
+                className={`btn btn-primary btn-lg btn-block ${styles.challenge}`}
+                type="button"
+                disabled={!live}
+                onClick={() => challenge(id, name, time)}
+              >
+                Défier
+              </button>
+            </>
+          )}
+          {outgoing && (
+            <button className="btn btn-outline btn-lg btn-block" type="button" onClick={cancel}>
+              Annuler le défi
+            </button>
+          )}
+          {!outgoing && reply && (
+            <button className="btn btn-outline btn-lg btn-block" type="button" onClick={() => setReply(null)}>
+              D&apos;accord
+            </button>
+          )}
+        </div>
+      </section>
+    );
+  }
+}
+
+const MATE: Record<State, { mood: Mood; note: string }> = {
+  "en-ligne": { mood: "open", note: "est là" },
+  partie: { mood: "down", note: "joue" },
+  "hors-ligne": { mood: "sleep", note: "pas là" },
+  inconnu: { mood: "open", note: "…" },
+};
+
+/** Un copain sur sa case. L'état se lit dans les yeux et dans le mot, jamais dans la couleur seule. */
+function Mate({
+  id,
+  name,
+  state,
+  blocked,
+  selected,
+  onPick,
+}: {
+  id: string;
+  name: string;
+  state: State;
+  blocked: boolean;
+  selected: boolean;
+  onPick: () => void;
+}) {
+  const { mood, note } = MATE[state];
+  const asleep = blocked || state === "hors-ligne";
+  return (
+    <li className={styles.square}>
+      <button type="button" className={`${styles.mate} ${asleep ? styles.asleep : ""}`} aria-pressed={selected} onClick={onPick}>
+        <Face id={id} mood={selected && !asleep ? "happy" : asleep ? "sleep" : mood} className={styles.mateFace} />
+        <span className={styles.name}>{name}</span>
+        <span className={styles.note}>{blocked ? "Pas maintenant" : note}</span>
+      </button>
+    </li>
+  );
+}
+
+/** Cases vides pour finir la dernière rangée, selon le nombre de colonnes à l'écran (5, 4 ou 3). */
+function Fillers({ count }: { count: number }) {
+  const need = (cols: number) => (cols - (count % cols)) % cols;
+  return Array.from({ length: 4 }, (_, i) => (
+    <li
+      key={i}
+      aria-hidden
+      className={[
+        styles.square,
+        i < need(5) ? "" : styles.not5,
+        i < need(4) ? "" : styles.not4,
+        i < need(3) ? "" : styles.not3,
+      ].join(" ")}
+    />
+  ));
 }
 
 function RoundBanner({ round, canSend, onPlay }: { round: RoundCard; canSend: boolean; onPlay: () => void }) {
@@ -456,22 +583,5 @@ function SwissBanner({ swiss }: { swiss: SwissCard }) {
         </button>
       )}
     </section>
-  );
-}
-
-function StatusLabel({ state }: { state: "inconnu" | "partie" | "en-ligne" | "hors-ligne" }) {
-  // Lisible sans la couleur : forme + texte.
-  const [shape, label] =
-    state === "en-ligne"
-      ? ["●", "En ligne"]
-      : state === "partie"
-        ? ["■", "En partie"]
-        : state === "hors-ligne"
-          ? ["○", "Hors ligne"]
-          : ["…", ""];
-  return (
-    <span className={`${styles.status} ${styles[state]}`}>
-      <span aria-hidden>{shape}</span> {label}
-    </span>
   );
 }

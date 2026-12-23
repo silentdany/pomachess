@@ -8,12 +8,12 @@ Chaque cas se lit ainsi : **action** → *attendu*. Cocher quand c'est bon. Sino
 
 Une bonne partie du plan tourne déjà contre un faux Lichess local (voir `e2e/` et la section « Tests de bout en bout » du README) :
 
-- 🤖 : le cas passe dans `e2e/scenarios.mjs` (70 scénarios, tous verts) ;
+- 🤖 : le cas passe dans `e2e/scenarios.mjs` (79 scénarios, tous verts) ;
 - 👀 : le rendu a été vérifié à l'écran sur la copie de test (bureau et téléphone).
 
 Ces marques ne remplacent pas la session réelle : le faux Lichess suit la doc de l'API, pas forcément le vrai comportement. En session réelle, un cas 🤖 se vérifie vite. **Il reste surtout à faire avec de vrais comptes :**
 
-- 1.1 à 1.4 : kid mode, équipe, et suisse joué par la Board API (`tournamentId`) ;
+- 1.1 à 1.4 : kid mode, équipe, et suisse joué par la Board API ;
 - 2.4 et 2.5 : la vraie page de consentement, et la révocation visible sur lichess.org ;
 - 5.3 : le défi qui expire au bout de 20 s ;
 - 5.8 : le choix de la pièce à la promotion (côté serveur, la promotion passe) ;
@@ -50,7 +50,9 @@ C sert à tester le périmètre, l'exempt d'une ronde, les demandes d'adhésion 
 - [ ] **1.1 (C)** Passer C en kid mode. Depuis C, demander à rejoindre l'équipe `pomarez`. → *La demande est possible.*
 - [ ] **1.2 (C)** Une fois C dans l'équipe, ouvrir la page de l'équipe sur lichess.org avec C. → *Ni chat ni forum accessibles.*
 - [ ] **1.3** Une partie de tournoi suisse se joue-t-elle sur notre plateau ? → Voir 9.6.
-- [ ] **1.4** `gameFull.tournamentId` porte-t-il l'id du suisse ? → Voir 9.7.
+- [ ] **1.4** `gameFull` d'un suisse ne porte pas l'id du tournoi (lu dans le code de Lichess) : la partie doit quand même s'ouvrir. → Voir 9.7.
+- [ ] **1.5** Créer une classe Lichess de test, cocher « Make a Lichess team for this class », coller le lien de la classe dans « Créer votre école » avec un compte maître sans école. → *École créée, élèves de la classe dans « Sans groupe », aucune demande d'adhésion affichée.*
+- [ ] **1.6** Dans cette classe, vérifier que « Permettre les messages entre élèves » est décoché, et qu'un élève ne peut pas écrire à un autre sur lichess.org.
 
 ## 2. Connexion et session
 
@@ -78,7 +80,7 @@ C sert à tester le périmètre, l'exempt d'une ronde, les demandes d'adhésion 
 
 Placer A et B dans « Test ». Placer C seul dans « Classe A ».
 
-- [ ] **4.1** 🤖 👀 B : « Ma classe ». → *Grille avec A, statut lisible sans couleur : rond plein « En ligne », carré « En partie », rond vide « Hors ligne ».*
+- [ ] **4.1** 🤖 👀 B : « Ma classe ». → *Échiquier avec A sur une case. Statut lisible sans couleur : yeux ouverts « est là », yeux baissés « joue », yeux fermés « pas là ».*
 - [ ] **4.2 (C)** 🤖 « Seulement son groupe » partout. → *B ne voit pas C, et C ne voit pas B.*
 - [ ] **4.3 (C)** 🤖 « Toute l'école » sur « Classe A » seulement. → *Toujours invisibles l'un pour l'autre (relation symétrique).*
 - [ ] **4.4 (C)** 🤖 « Toute l'école » aussi sur « Test ». → *B et C se voient.*
@@ -114,12 +116,12 @@ Revenir à des règles larges : 10, 15 et 30 min, sans horaires.
 
 ## 6. Fin de partie
 
-- [ ] **6.1** 👀 Gagner une partie. → *🏆 « Tu as gagné ! », des pièces tombent une fois.*
+- [ ] **6.1** 👀 Gagner une partie. → *« Tu as gagné ! », des confettis tombent une fois. La position finale reste visible.*
 - [ ] **6.2** 👀 La même chose avec `prefers-reduced-motion: reduce`. → *Pas d'animation, le reste est identique.*
-- [ ] **6.3** 👀 Perdre. → *🌱 « Pas cette fois », message doux, sans mot dur.*
+- [ ] **6.3** 👀 Perdre. → *« Bien joué ! », qui a gagné et combien de coups tenus, sans mot dur.*
 - [ ] **6.4** Nulle. → *🤝 « Partie nulle », « Bien joué tous les deux ! »*
 - [ ] **6.5** 👀 Partie annulée. → *Pas de bouton « Revoir la partie ».*
-- [ ] **6.6** 🤖 « Rejouer ». → *« Ma classe » s'ouvre avec le choix du temps déjà affiché pour cet adversaire.*
+- [ ] **6.6** 🤖 « Rejouer ». → *« Ma classe » s'ouvre avec cet adversaire déjà choisi dans le panneau.*
 - [ ] **6.7** 🤖 « Rejouer » alors que l'adversaire vient d'être mis en pause. → *« Ma classe » sans choix ouvert.*
 - [ ] **6.8** 👀 « Revoir la partie ». → *La revue s'ouvre (section 7).*
 
@@ -159,7 +161,7 @@ A doit être chef (leader) de l'équipe `pomarez` sur Lichess.
 - [ ] **9.4** 🤖 « Participer », puis « Je m'arrête », puis « Participer ». → *« Tu participes. Garde cette page ouverte… » Vérifier que ce texte s'affiche **avant** le début (non vérifié).*
 - [ ] **9.5** 🤖 Un élève en pause ou hors des groupes invités. → *Il ne peut pas entrer (refus de Lichess).*
 - [ ] **9.6** 🤖 Départ du tournoi : « Ma classe » ouvert. → *La partie démarre seule et s'ouvre sur notre plateau. Point clé : Board API et cadence rapide.*
-- [ ] **9.7 (C)** 🤖 Inviter un groupe que B ne peut pas défier d'habitude. → *Si B et C s'affrontent, la partie s'ouvre quand même : `tournamentId` est donc bien lu.*
+- [ ] **9.7 (C)** 🤖 Inviter un groupe que B ne peut pas défier d'habitude. → *Si B et C s'affrontent, la partie s'ouvre quand même.*
 - [ ] **9.8** 🤖 A : page du tournoi. → *Statut, classement (maîtres seulement), « Lancer la ronde suivante », « Arrêter le tournoi ».*
 - [ ] **9.9** 🤖 Côté élève, pendant et après. → *Aucun classement nulle part.*
 

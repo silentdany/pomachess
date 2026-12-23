@@ -139,8 +139,8 @@ export default async function Reglages() {
             </StatusForm>
           ) : null}
           <p className={styles.small}>
-            Un collègue doit d&apos;abord être <strong>chef du club</strong> sur Lichess (page du club, « Chefs »). Il
-            entre ensuite par « Espace maître ». Retirer l&apos;accès ici ne le retire pas des chefs du club.
+            Un collègue doit d&apos;abord être <strong>chef du club</strong> sur Lichess (page du club, « Chefs »), ou
+            enseignant de la classe Lichess. Il entre ensuite par « Espace maître ». Retirer l&apos;accès ici ne le retire pas des chefs du club.
           </p>
         </section>
       </div>

@@ -63,7 +63,10 @@ export default async function RevoirPartie({ params }: PageProps<"/mes-parties/[
           initialFen={game.initialFen}
           moves={game.moves}
           color={color}
-          names={{ white: game.white.name, black: game.black.name }}
+          players={{
+            white: { id: game.white.id ?? game.white.name, name: game.white.name },
+            black: { id: game.black.id ?? game.black.name, name: game.black.name },
+          }}
         />
       </div>
     </EleveShell>

@@ -581,7 +581,7 @@ export async function run(ctx) {
     assert.equal(r.result?.ok, false);
   });
 
-  await t("9.6-9.7", "départ : la partie arrive, jouable même hors périmètre (tournamentId)", async () => {
+  await t("9.6-9.7", "départ : la partie arrive, jouable même hors périmètre (sans tournamentId, comme le vrai Lichess)", async () => {
     const ev = await swissEvent();
     // alice (Test) et carla (Classe A) ne se voient pas : seul le tournoi les autorise.
     assert.ok(!("carla" in (await friends(alice))));

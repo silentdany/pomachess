@@ -41,7 +41,7 @@ const ok = (r) => assert.ok(r.result?.ok, `action refusée : ${JSON.stringify(r.
 // « fresh » change à chaque lancement : le cache d'activité (indexé par la liste des
 // élèves) est alors relu au lieu de resservir celui d'un lancement précédent.
 const fresh = `n${Date.now().toString(36)}`;
-const USERS = ["maitre", "alice", "bob", "carla", "dodo", "zoe", "prof2", "prof3", "prof4", fresh].map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) }));
+const USERS = ["maitre", "alice", "bob", "carla", "dodo", "zoe", "prof2", "prof3", "prof4", "prof5", fresh].map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) }));
 await mock("reset", {
   users: USERS,
   teams: {
@@ -49,12 +49,14 @@ await mock("reset", {
     // Onboarding maître : un club fermé à relier, et un club ouvert (refusé).
     clubneuf: { leaders: ["prof2", "prof3"], members: ["prof2"] },
     clubouvert: { leaders: ["prof2"], members: ["prof2"], open: true },
+    // L'équipe d'une classe Lichess : id de la classe, casse comprise.
+    AbCd1234: { leaders: ["prof5"], members: ["prof5", "zoe"], clas: true },
   },
 });
 await sql`delete from schools where lichess_team_id = ${TEAM}`;
 const [school] = await sql`insert into schools (name, lichess_team_id, timezone) values ('École test', ${TEAM}, 'Europe/Paris') returning id`;
-await sql`delete from staff where lichess_id in ('maitre', 'prof2', 'prof3', 'prof4')`;
-await sql`delete from schools where lichess_team_id in ('clubneuf', 'clubouvert')`;
+await sql`delete from staff where lichess_id in ('maitre', 'prof2', 'prof3', 'prof4', 'prof5')`;
+await sql`delete from schools where lichess_team_id in ('clubneuf', 'clubouvert', 'AbCd1234')`;
 await sql`insert into staff (lichess_id, school_id, role) values ('maitre', ${school.id}, 'teacher')`;
 
 const maitre = new Browser("maitre");
@@ -321,6 +323,23 @@ await t("12.5", "école prête : plus de mise en route ; mot aux familles comple
   has(p.html, "Aucun message.");
   has(p.html, "quand l'appli est ouverte");
   assert.match((await alice.page("/maitre/familles")).location ?? "", /\/classe$/);
+});
+
+await t("12.6", "relier une classe Lichess par son lien : élèves lus, pas de demandes d'adhésion", async () => {
+  const b = new Browser("prof5");
+  await b.login("prof5", "maitre");
+  const create = (club) => b.action("/maitre/ecole", "maitre/ecole/actions.ts#creerEcole", [null, ecoleForm("École Classe", club)]);
+  const sansEquipe = await create("https://lichess.org/class/ZzYy9999");
+  assert.equal(sansEquipe.result?.ok, false);
+  assert.ok(sansEquipe.result.message.includes("n'a pas encore d'équipe"), sansEquipe.result.message);
+  const r = await create("https://lichess.org/class/AbCd1234/students");
+  assert.match(r.redirect ?? "", /\/maitre(;|$)/, JSON.stringify(r.result));
+  const { html } = await b.page("/maitre");
+  has(html, "Classe Lichess");
+  has(html, "Zoe"); // élève de la classe, pas encore placée dans un groupe
+  has(html, "2 sur 4"); // comptes et équipe : déjà faits
+  for (const s of ["demandes en attente", "ne répond pas", "refuse l'accès"]) hasNot(html, s);
+  hasNot((await b.page("/maitre/familles")).html, "demandez à rejoindre");
 });
 
 // ---------- 13. Équipe enseignante ----------

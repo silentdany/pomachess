@@ -32,7 +32,7 @@ export function EleveShell({
   children: ReactNode;
 }) {
   return (
-    <div className={styles.shell}>
+    <div className={`feutre ${styles.shell}`}>
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <Link href="/classe" className={styles.brand}>
@@ -61,7 +61,7 @@ export function EleveShell({
 
           <div className={styles.me}>
             <AideButton />
-            <Avatar id={me.id} name={me.name} size={36} />
+            <Avatar id={me.id} name={me.name} size={40} />
             <span className={styles.meName}>{me.name}</span>
             <form action={signOut}>
               <button className="btn btn-ghost btn-icon" type="submit" aria-label="Sortir" title="Sortir">
