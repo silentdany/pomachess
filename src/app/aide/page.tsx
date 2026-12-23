@@ -131,7 +131,7 @@ const LIMITES: { title: string; body: ReactNode }[] = [
   },
   {
     title: "Messages sur Lichess",
-    body: `PomaChess n'a aucun message. Sur lichess.org, vérifiez que « ${CLASS_MSG_OPTION}&nbsp;» reste décoché dans votre classe.`,
+    body: `PomaChess n'a aucun message. Sur lichess.org, vérifiez que « ${CLASS_MSG_OPTION} » reste décoché dans votre classe.`,
   },
   {
     title: "Appli ouverte",
